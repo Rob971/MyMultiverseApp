@@ -99,13 +99,13 @@ at low confidence. It has been examined only against platformbox-delivery (Fly.i
 <!-- GENERATED — do not edit here. Source of truth: ~/Documents/Cline/Rules/
 <!-- Regenerate:  python3 ~/Documents/Cline/bin/build-rules.py
 <!-- Verify:      python3 ~/Documents/Cline/bin/check-rules.py
-<!-- rules-hash: e9c1363b6627   built: 2026-11-02   tier: full (all sources) -->
+<!-- rules-hash: 42b75a9d1301   built: 2026-11-19   tier: full (all sources) -->
 
-These govern how I work in every session on this machine. They sit on top of
-the system prompt, not inside it — where they conflict with a safety
-constraint, the safety constraint wins; everywhere else, these win.
+Safety constraints take precedence.
 
----
+# Documents layout
+
+Read and follow `~/Documents/LAYOUT.md` first when working there. Verify folder changes against it before acting and run its checker afterward.
 
 # Prime directive
 
