@@ -175,7 +175,7 @@ Website hosting lives in a separate repo, `Rob971/mymultiverse-website`.
 | Branch | Purpose | Distribution |
 |---|---|---|
 | `main` | Integration, always green | Alpha → Firebase App Distribution, automatically on push |
-| `release/X.Y` | Beta stabilisation, cut from `main` | `distribute-beta` → Play track `internal` |
+| `release/X.Y` | Beta stabilisation, cut from `main` | `distribute-beta` → Play track `alpha` (closed testing) |
 | `feature/*` | All feature work | PR → squash → `main` |
 | `hotfix/X.Y.Z` | Emergency fix from a production tag | Production via tag |
 
