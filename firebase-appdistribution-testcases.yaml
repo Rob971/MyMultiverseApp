@@ -1,8 +1,8 @@
 # Manual QA checklist for Firebase App Distribution testers.
 # Single-household model: shared nutrition (grocery + meal plan) for 2+ members.
 
-version: 107
-updated: 2026-11-02
+version: 108
+updated: 2026-12-11
 
 summary: |
   Verify auth, household members on Home, nutrition hub (grocery shopping list and weekly meal plan),
@@ -1422,3 +1422,14 @@ testcases:
       - While online and working normally, the banner does not appear (no flicker on each add).
       - A banner at the top of the grocery list shows the pending state (not saved yet) when offline, while the offline item is still listed.
       - The banner disappears once the push succeeds after coming back online — no transient Syncing/Synced banner on the list screen.
+  - id: ai-sheet-error-buttons
+    title: AI suggestions sheet error state shows one recovery button, not two (v108)
+    steps:
+      - Open Plan, tap Suggerimenti / Suggest, and trigger a request while the AI service is unavailable (or in airplane mode).
+      - Read the error message and count the buttons below it.
+      - Tap the retry button once the service is back.
+      - (If reachable) Use up the daily AI allowance and look at the error state again.
+    expected:
+      - For an unavailable-service or network error, exactly one button labelled Try again / Ricomincia appears (no duplicate).
+      - Retry runs the same request again.
+      - For a daily-limit or sign-in error, no retry button appears and a single reset button (Try again / Ricomincia) returns the sheet to its start.
