@@ -10,6 +10,7 @@ import app.mymultiverse.ammo.di.androidFirebasePlatformModule
 import app.mymultiverse.ammo.di.androidNoFirebasePlatformModule
 import app.mymultiverse.ammo.data.observability.FirebaseBuildFlags
 import app.mymultiverse.ammo.data.platform.AndroidNotificationChannels
+import app.mymultiverse.ammo.data.platform.PlayInAppUpdater
 import app.mymultiverse.ammo.data.invite.InviteRedirectEvents
 import app.mymultiverse.ammo.data.invite.InviteRedirectUrls
 import app.mymultiverse.ammo.data.invite.extractInvitePushRedirectUrl
@@ -24,6 +25,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Before the first resume so the updater sees the foreground activity.
+        PlayInAppUpdater.install(application)
         if (FirebaseBuildFlags.PUSH_ENABLED) {
             AndroidNotificationChannels.ensureCreated(this)
             InvitePushIntentDelivery.deliverIntentPayload(intent)
