@@ -1,6 +1,6 @@
 # Ammò (MyMultiverse)
 
-Kotlin Multiplatform **family logistics** app (`app.mymultiverse.ammo`): shared grocery lists, weekly meal plans, and a local AI nutrition assistant. Built with **Compose Multiplatform**, custom **AppNavigator** routing, **Koin** DI, and **Supabase** (Auth, Postgres, Realtime).
+Kotlin Multiplatform **family logistics** app (`app.mymultiverse.ammo`): shared grocery lists, weekly meal plans, and a cloud-backed AI nutrition assistant (Google Gemini via a Supabase edge function). Built with **Compose Multiplatform**, custom **AppNavigator** routing, **Koin** DI, and **Supabase** (Auth, Postgres, Realtime).
 
 Android and iOS share one UI and domain layer; platform code is limited to `androidMain` / `iosMain` bindings.
 
@@ -10,7 +10,7 @@ Android and iOS share one UI and domain layer; platform code is limited to `andr
 
 ## Product overview (functional)
 
-MyMultiverse helps a **household** (family or roommates) coordinate **weekly meals and groceries** together. The shipped product is the **Nutrition** module: shared grocery lists, meal plans, and a local AI nutrition assistant.
+MyMultiverse helps a **household** (family or roommates) coordinate **weekly meals and groceries** together. The shipped product is the **Nutrition** module: shared grocery lists, meal plans, and an AI nutrition assistant (Gemini, via the `ai-generate` edge function).
 
 | Concept | What it means for users |
 |---------|-------------------------|
@@ -67,7 +67,7 @@ Supported UI languages: English, French, Spanish, German, Italian, Arabic (incl.
 | **Nutrition hub** | `presentation/screens/nutrition/` | Week context, sync banner, cards for grocery / meal plan / AI | `nutrition_hub_grocery`, `nutrition_hub_meal_plan`, `nutrition_hub_ai` |
 | **Grocery** | `presentation/screens/nutrition/` | Editable list + read-only AI suggestions | — |
 | **Weekly meal plan** | `presentation/screens/nutrition/` | Lunch/dinner per day; per-meal AI grocery | — |
-| **AI adviser** | `presentation/screens/nutrition/` | Modes: Advice, Grocery, Meal plan (local assistant) | — |
+| **AI adviser** | `presentation/screens/nutrition/` | Modes: Advice, Grocery, Meal plan (Gemini via `ai-generate`) | — |
 
 Navigation routes live in `presentation/navigation/AppRoute.kt`. Root composition: `presentation/App.kt` (auth → Home with onboarding/welcome phases → main stack).
 
@@ -97,7 +97,7 @@ Full spec: [`docs/household-collaboration.md`](docs/household-collaboration.md).
 |------|-----------|
 | **Grocery** | Add, check off, edit, delete items; duplicate detection; clear checked + undo; week-scoped |
 | **Meal plan** | Seven days, lunch/dinner; today highlighted; expand/collapse days |
-| **AI adviser** | On-device assistant: advice text, full-week or today grocery, meal-plan preview + apply |
+| **AI adviser** | Cloud assistant (requests go through the `ai-generate` edge function to Google Gemini; some modes fall back to local rules if the call fails): advice text, full-week or today grocery, meal-plan preview + apply |
 | **AI vs editable** | AI grocery/meal suggestions appear in a **read-only** section; never mixed into editable CRUD |
 | **Sync status** | Hub banner: idle, syncing, pending outbox, offline |
 | **Without Supabase config** | App launches to the auth-config-missing login; nutrition/household screens are **not reachable** (no local-only UI path) |
@@ -538,7 +538,7 @@ firebase-appdistribution-testcases.yaml  Manual QA checklist
 - **Household collaboration** — push/email invite notifications, household dependants (display-only), GDPR export + account deletion, outbox automation, edge-function deploy pipeline.
 - **Home onboarding** — unified into Home (no separate gate), globally unique household names, rename from Welcome, household admin role, login subtitle polish.
 - **Family profiles** — member profile photos (`member-avatars` bucket + `MemberAvatar`), self and dependant upload.
-- **Nutrition & AI** — grocery and meal-plan partner nudges, read-only AI grocery/meal suggestions, AI nutrition assistant (on-device + Gemini-backed remote), weekly planning.
+- **Nutrition & AI** — grocery and meal-plan partner nudges, read-only AI grocery/meal suggestions, AI nutrition assistant (Gemini via the `ai-generate` edge function, with a local-rules fallback for some modes), weekly planning.
 - **Design system** — Journey components, dark theme, wide (≥600dp) layouts, hero/bottom-nav raster icons, quick-tour spotlight.
 
 **Deferred / still open:**
