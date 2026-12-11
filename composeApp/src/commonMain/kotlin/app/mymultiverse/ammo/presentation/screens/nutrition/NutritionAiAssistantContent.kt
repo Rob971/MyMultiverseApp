@@ -786,9 +786,9 @@ fun NutritionAiAssistantContent(
                 }
                 // Retrying a spent daily allowance or a rejected session just fails again,
                 // so only offer the retry where it can actually succeed.
-                if (state.kind != AiErrorKind.DailyLimitReached &&
+                val canRetry = state.kind != AiErrorKind.DailyLimitReached &&
                     state.kind != AiErrorKind.SignInRequired
-                ) {
+                if (canRetry) {
                     item(key = "ai-error-retry") {
                         JourneyTertiaryButton(
                             onClick = { generate() },
@@ -800,7 +800,10 @@ fun NutritionAiAssistantContent(
                         )
                     }
                 }
-                item { ResetButton { screenModel.resetAiState() } }
+                // Both buttons carry the same label, so show the reset only when retry is absent.
+                if (!canRetry) {
+                    item { ResetButton { screenModel.resetAiState() } }
+                }
             }
         }
     }

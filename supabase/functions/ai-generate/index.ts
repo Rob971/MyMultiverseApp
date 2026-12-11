@@ -118,7 +118,9 @@ Deno.serve(async (req) => {
   const text = await upstream.text();
   if (!upstream.ok) {
     // Upstream 4xx (including an invalid server key) is our fault, not the user's: report 502.
-    console.error(`gemini status ${upstream.status}`);
+    // 402/429 from Google mean billing or quota on our key, not a bad request: make it greppable.
+    const billing = upstream.status === 402 || upstream.status === 429;
+    console.error(billing ? `gemini billing_or_quota status ${upstream.status}` : `gemini status ${upstream.status}`);
     return json(502, { error: "upstream_error", upstreamStatus: upstream.status });
   }
   return new Response(text, {
