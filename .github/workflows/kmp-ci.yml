@@ -841,7 +841,7 @@ jobs:
           retention-days: 30
 
   # ─────────────────────────────────────────────────────────────────────────
-  # BETA TRACK — signed AAB → Google Play Closed Testing on release/** push.
+  # BETA — signed AAB → Google Play Closed Testing (track alpha) on release/** push.
   # versionCode uses the CI run-number formula with RELEASE_TRACK=beta (offset 1).
   # Requires secret: AMMO_PLAY_SERVICE_ACCOUNT_JSON (Google Play Developer API).
   # ─────────────────────────────────────────────────────────────────────────
@@ -889,8 +889,8 @@ jobs:
           AMMO_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.AMMO_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           if [[ -z "${AMMO_PLAY_SERVICE_ACCOUNT_JSON}" ]]; then
-            echo "::warning::AMMO_PLAY_SERVICE_ACCOUNT_JSON is not set. Add the Google Play Developer API service account JSON as a GitHub repo secret to enable automated Play Store uploads. Skipping upload."
-            echo "has_secret=false" >> "$GITHUB_OUTPUT"
+            echo "::error::AMMO_PLAY_SERVICE_ACCOUNT_JSON is not set. Add the Google Play Developer API service account JSON as a GitHub repo secret; refusing to report a green beta run with no Play upload."
+            exit 1
           else
             echo "has_secret=true" >> "$GITHUB_OUTPUT"
           fi
@@ -953,10 +953,11 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.AMMO_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: app.mymultiverse.ammo
           releaseFiles: androidApp/build/outputs/bundle/release/*.aab
-          # Use 'internal' until the Play Console store listing is complete (description,
-          # screenshots, content rating, privacy policy). Switch to 'beta' (closed testing)
-          # once the listing satisfies the Play API preconditions for that track.
-          track: internal
+          # Play API track names: internal = internal testing, alpha = the default CLOSED
+          # testing track, beta = OPEN testing, production. Closed testing needs a complete
+          # Play Console listing (description, screenshots, content rating, privacy policy,
+          # Data safety) and a tester list; use 'internal' until that is done.
+          track: alpha
           status: completed
           whatsNewDirectory: distribution/whatsnew
 
