@@ -16,6 +16,14 @@ create table public.household_week_loop (
 alter table public.household_week_loop enable row level security;
 revoke all on public.household_week_loop from anon, authenticated;
 
+-- Counts user touches only. The app's own maintenance (NutritionWeekMaintenanceRunner) also
+-- writes these rows when a household merely opens the app:
+--   * past-day pruning rewrites the meal plan but only shrinks the payload  -> plan counts on
+--     INSERT or when the payload GROWS;
+--   * grocery carry-over writes right after claiming nutrition_household_week_carry -> grocery
+--     writes within 60 s of that claim are ignored, and unchanged payloads are ignored.
+-- Known bias: a real edit that only shrinks the plan, or lands within 60 s of the carry claim,
+-- is not counted (undercount, never overcount).
 create or replace function public.record_household_week_loop()
 returns trigger
 language plpgsql
@@ -24,12 +32,26 @@ set search_path = public
 as $$
 begin
     if new.data_kind = 'meal_plan' then
+        if tg_op = 'UPDATE' and length(new.payload) <= length(old.payload) then
+            return new;
+        end if;
         insert into public.household_week_loop as l (household_id, week_key, plan_first_at, plan_last_at)
         values (new.household_id, new.week_key, now(), now())
         on conflict (household_id, week_key) do update
             set plan_first_at = coalesce(l.plan_first_at, excluded.plan_first_at),
                 plan_last_at  = excluded.plan_last_at;
     elsif new.data_kind = 'grocery' then
+        if tg_op = 'UPDATE' and new.payload is not distinct from old.payload then
+            return new;
+        end if;
+        if exists (
+            select 1 from public.nutrition_household_week_carry c
+            where c.household_id = new.household_id
+              and c.week_key = new.week_key
+              and c.carried_at > now() - interval '60 seconds'
+        ) then
+            return new;
+        end if;
         insert into public.household_week_loop as l (household_id, week_key, grocery_first_at, grocery_last_at)
         values (new.household_id, new.week_key, now(), now())
         on conflict (household_id, week_key) do update
