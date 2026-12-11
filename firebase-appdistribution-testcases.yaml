@@ -1,7 +1,7 @@
 # Manual QA checklist for Firebase App Distribution testers.
 # Single-household model: shared nutrition (grocery + meal plan) for 2+ members.
 
-version: 108
+version: 109
 updated: 2026-12-11
 
 summary: |
@@ -1433,3 +1433,16 @@ testcases:
       - For an unavailable-service or network error, exactly one button labelled Try again / Ricomincia appears (no duplicate).
       - Retry runs the same request again.
       - For a daily-limit or sign-in error, no retry button appears and a single reset button (Try again / Ricomincia) returns the sheet to its start.
+  - id: play-in-app-update
+    title: Play-installed build offers a newer version in-app (v109; Play internal/closed-testing only, not Firebase alpha)
+    steps:
+      - Install an older Play build from the Play internal or closed-testing track, then publish a newer versionCode to the same track.
+      - Cold-start the older build and wait a few seconds on Today.
+      - Accept the Google Play update prompt and keep using the app while it downloads.
+      - Send the app to the background for a moment, then reopen it.
+      - Repeat from the start, but dismiss the Play prompt, then open Home settings and tap Check for updates.
+    expected:
+      - Google Play shows its own update prompt on launch; nothing is shown when the build is already the latest.
+      - The download happens in the background and the app is never restarted while it is in the foreground.
+      - After backgrounding, the update installs and the reopened app reports the newer version.
+      - Dismissing the prompt does not break the app; Check for updates asks Play again.

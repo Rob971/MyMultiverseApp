@@ -1,6 +1,5 @@
 package app.mymultiverse.ammo.data.platform
 
-import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.Intent
@@ -20,17 +19,11 @@ private const val PLAY_BETA_URL =
 class AndroidAppStoreLauncher(
     private val context: Context,
 ) : AppStoreLauncher {
-    private val playUpdater: PlayInAppUpdater? by lazy {
-        (context.applicationContext as? Application)?.let(::PlayInAppUpdater)
-    }
-
     /** Play builds ask Play for a newer version; true means a check was started. */
     override fun requestUpdate(channel: ReleaseChannel): Boolean {
         val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!usesPlayInAppUpdate(channel, isDebuggable)) return false
-        val updater = playUpdater ?: return false
-        updater.checkForUpdate()
-        return true
+        return PlayInAppUpdater.checkForUpdate()
     }
 
     override fun openStoreListing(channel: ReleaseChannel) {

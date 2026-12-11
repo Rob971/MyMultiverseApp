@@ -21,27 +21,38 @@ import java.lang.ref.WeakReference
  * background. We then finish the install when the app goes to the background, so the
  * user is never restarted mid-task. Builds not installed from Play get no update info
  * and this is a silent no-op.
+ *
+ * [install] must run from `MainActivity.onCreate`, before the activity resumes: lifecycle
+ * callbacks do not replay past events, so registering later would miss the resumed activity.
  */
-class PlayInAppUpdater(application: Application) {
-    private val manager: AppUpdateManager = AppUpdateManagerFactory.create(application)
+object PlayInAppUpdater {
+    private const val TAG = "AppUpdate"
+
+    private var manager: AppUpdateManager? = null
     private var resumed = WeakReference<Activity>(null)
+    private var checkWhenResumed = false
     private var installWhenBackgrounded = false
 
-    private val installListener = InstallStateUpdatedListener { state ->
-        if (state.installStatus() == InstallStatus.DOWNLOADED) installWhenBackgrounded = true
-    }
-
-    init {
-        manager.registerListener(installListener)
+    fun install(application: Application) {
+        if (manager != null) return
+        val created = AppUpdateManagerFactory.create(application)
+        manager = created
+        created.registerListener(InstallStateUpdatedListener { state ->
+            if (state.installStatus() == InstallStatus.DOWNLOADED) installWhenBackgrounded = true
+        })
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) {
                 resumed = WeakReference(activity)
+                if (checkWhenResumed) {
+                    checkWhenResumed = false
+                    checkForUpdate()
+                }
             }
 
             override fun onActivityStopped(activity: Activity) {
                 if (installWhenBackgrounded && resumed.get() === activity) {
                     installWhenBackgrounded = false
-                    manager.completeUpdate()
+                    created.completeUpdate()
                 }
             }
 
@@ -53,19 +64,23 @@ class PlayInAppUpdater(application: Application) {
         })
     }
 
-    fun checkForUpdate() {
-        manager.appUpdateInfo
+    /** False when [install] has not run, so the caller can fall back to the store page. */
+    fun checkForUpdate(): Boolean {
+        val updateManager = manager ?: return false
+        val activity = resumed.get()
+        if (activity == null) {
+            checkWhenResumed = true
+            return true
+        }
+        updateManager.appUpdateInfo
             .addOnSuccessListener { info ->
                 if (info.installStatus() == InstallStatus.DOWNLOADED) {
                     // Downloaded in an earlier session but never installed.
                     installWhenBackgrounded = true
-                    return@addOnSuccessListener
-                }
-                val activity = resumed.get() ?: return@addOnSuccessListener
-                if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
+                } else if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
                     info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)
                 ) {
-                    manager.startUpdateFlow(
+                    updateManager.startUpdateFlow(
                         info,
                         activity,
                         AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(),
@@ -73,9 +88,6 @@ class PlayInAppUpdater(application: Application) {
                 }
             }
             .addOnFailureListener { e -> Log.w(TAG, "Play update check failed", e) }
-    }
-
-    private companion object {
-        const val TAG = "AppUpdate"
+        return true
     }
 }
