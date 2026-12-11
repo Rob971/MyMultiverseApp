@@ -9,7 +9,7 @@ block. This file holds no rules. It replaces the 14 `.cursor/rules/*.mdc` files 
 
 ## Product and modules
 
-Household nutrition logistics: a shared grocery list, a weekly meal plan and a local AI assistant,
+Household nutrition logistics: a shared grocery list, a weekly meal plan and an AI assistant (Gemini via the `ai-generate` edge function),
 for one household with roles (owner / admin / editor / viewer). Home is the nutrition hub;
 Adventures and Budget are coming-soon placeholders. Visual language: **Napolitan Heart** (terracotta,
 teal, parchment). Design-system waves A–C are shipped.
