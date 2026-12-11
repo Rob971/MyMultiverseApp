@@ -3,6 +3,7 @@ package app.mymultiverse.ammo.presentation.screens.householdsetup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -121,6 +122,7 @@ fun HouseholdCreationScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .padding(horizontal = ScreenLayout.horizontalPadding)
                 .keyboardAwareScroll(scrollState)
                 .testTag(HouseholdCreationTestTags.SCREEN),
