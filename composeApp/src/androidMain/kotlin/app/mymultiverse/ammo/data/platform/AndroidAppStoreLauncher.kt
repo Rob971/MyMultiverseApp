@@ -1,10 +1,12 @@
 package app.mymultiverse.ammo.data.platform
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.Intent
 import android.net.Uri
 import app.mymultiverse.ammo.domain.platform.AppStoreLauncher
 import app.mymultiverse.ammo.domain.platform.ReleaseChannel
+import app.mymultiverse.ammo.domain.platform.usesPlayInAppUpdate
 
 // Firebase App Distribution landing page for alpha testers (requires Firebase sign-in).
 private const val FIREBASE_ALPHA_URL =
@@ -17,6 +19,13 @@ private const val PLAY_BETA_URL =
 class AndroidAppStoreLauncher(
     private val context: Context,
 ) : AppStoreLauncher {
+    /** Play builds ask Play for a newer version; true means a check was started. */
+    override fun requestUpdate(channel: ReleaseChannel): Boolean {
+        val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!usesPlayInAppUpdate(channel, isDebuggable)) return false
+        return PlayInAppUpdater.checkForUpdate()
+    }
+
     override fun openStoreListing(channel: ReleaseChannel) {
         val packageName = context.packageName
         when (channel) {

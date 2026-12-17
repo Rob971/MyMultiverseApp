@@ -193,6 +193,8 @@ kotlin {
             implementation(libs.koin.android)
             implementation(libs.androidx.appcompat)
             implementation(libs.ktor.client.android)
+            // Play In-App Updates: used only by Play-installed builds (AndroidAppStoreLauncher).
+            implementation(libs.play.app.update)
             if (firebaseCrashlyticsEnabled) {
                 implementation(libs.firebase.crashlytics)
                 implementation(libs.firebase.messaging)

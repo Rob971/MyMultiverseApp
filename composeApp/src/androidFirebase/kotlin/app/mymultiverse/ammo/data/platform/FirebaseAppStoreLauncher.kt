@@ -30,6 +30,8 @@ class FirebaseAppStoreLauncher(
                 }
             return true
         }
-        return false
+        // Play builds also carry the Firebase module (push needs google-services.json), so
+        // non-debuggable builds fall through to the Play In-App Updates check.
+        return fallback.requestUpdate(channel)
     }
 }
