@@ -5,6 +5,7 @@ data class GroceryItem(
     val label: String,
     val isChecked: Boolean = false,
     val isPantryCheck: Boolean = false,
+    val categoryOverride: GroceryCategory? = null,
 )
 
 data class DayMeals(

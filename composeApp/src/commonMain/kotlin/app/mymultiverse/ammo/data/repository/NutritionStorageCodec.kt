@@ -1,6 +1,7 @@
 package app.mymultiverse.ammo.data.repository
 
 import app.mymultiverse.ammo.domain.model.nutrition.DayMeals
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 import app.mymultiverse.ammo.domain.model.nutrition.WeeklyMealPlan
 
@@ -15,6 +16,7 @@ object NutritionStorageCodec {
                 item.label.replace(FIELD.toString(), " "),
                 item.isChecked.toString(),
                 item.isPantryCheck.toString(),
+                item.categoryOverride?.name ?: "",
             ).joinToString(FIELD.toString())
         }
 
@@ -23,11 +25,15 @@ object NutritionStorageCodec {
         return raw.split(RECORD).mapNotNull { record ->
             val parts = record.split(FIELD)
             if (parts.size < 3) return@mapNotNull null
+            val overrideStr = parts.getOrNull(4)?.takeIf { it.isNotBlank() }
             GroceryItem(
                 id = parts[0],
                 label = parts[1],
                 isChecked = parts[2].toBooleanStrictOrNull() ?: false,
                 isPantryCheck = parts.getOrNull(3)?.toBooleanStrictOrNull() ?: false,
+                categoryOverride = overrideStr?.let { name ->
+                    try { GroceryCategory.valueOf(name) } catch (_: IllegalArgumentException) { null }
+                },
             )
         }
     }

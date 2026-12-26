@@ -1029,4 +1029,17 @@
     <string name="nutrition_ai_generating">Putting your suggestions together…</string>
     <string name="auth_have_invitation">I have an invitation</string>
     <string name="auth_invitation_help">Open the invitation message and tap its link again to join your family. If you cannot find it, ask the person who invited you to send it again.</string>
+    <!-- Grocery categories (S1) -->
+    <string name="nutrition_category_produce">Produce</string>
+    <string name="nutrition_category_meat_fish">Meat &amp; Fish</string>
+    <string name="nutrition_category_dairy_eggs">Dairy &amp; Eggs</string>
+    <string name="nutrition_category_bakery">Bakery</string>
+    <string name="nutrition_category_pantry">Pantry</string>
+    <string name="nutrition_category_frozen">Frozen</string>
+    <string name="nutrition_category_drinks">Drinks</string>
+    <string name="nutrition_category_household">Household</string>
+    <string name="nutrition_category_other">Other</string>
+    <string name="nutrition_grocery_all_categories">All</string>
+    <string name="nutrition_grocery_move_to_category">Move to category</string>
+    <string name="nutrition_grocery_item_category_description">%1$s, %2$s</string>
 </resources>

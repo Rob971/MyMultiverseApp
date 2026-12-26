@@ -9,6 +9,7 @@ import app.mymultiverse.ammo.data.remote.nutrition.PushResult
 import app.mymultiverse.ammo.data.repository.NutritionStorageCodec
 import app.mymultiverse.ammo.data.supabase.dto.NutritionWeekDataRow
 import app.mymultiverse.ammo.data.sync.NutritionWeekMaintenanceRunner
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 import app.mymultiverse.ammo.domain.model.nutrition.DayMeals
 import app.mymultiverse.ammo.domain.model.nutrition.WeeklyMealPlan
@@ -889,5 +890,91 @@ class TwoDeviceGrocerySyncTest {
 
         assertTrue(activities.isEmpty(), "a device must not be told about its own offline removal: $activities")
         assertRemoteItems(remote, listOf("y"))
+    }
+
+    // ================================================================
+    // S1: categoryOverride sync across devices
+    // ================================================================
+
+    @Test
+    fun `override set on device A is present on device B after refresh`() = runTest {
+        val remote = FakeRemoteDataSource()
+        val a = device(remote = remote)
+        val b = device(remote = remote)
+        val baseItem = listOf(GroceryItem("a", "Milk"))
+        a.seedRemote(baseItem, remote)
+        b.seedRemote(baseItem, remote)
+
+        // A sets an override and pushes
+        a.repository.saveGroceryItems(
+            listOf(GroceryItem("a", "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS)),
+        )
+
+        // B refreshes — should see the override
+        b.repository.refreshFromRemote()
+
+        val bItems = b.repository.currentGroceryItems()
+        assertEquals(1, bItems.size)
+        assertEquals(GroceryCategory.DAIRY_EGGS, bItems.single().categoryOverride, "B must see A's override after refresh")
+
+        val aItems = a.repository.currentGroceryItems()
+        assertEquals(GroceryCategory.DAIRY_EGGS, aItems.single().categoryOverride, "A must keep its own override")
+    }
+
+    @Test
+    fun `override survives a toggle of isChecked on device B`() = runTest {
+        val remote = FakeRemoteDataSource()
+        val a = device(remote = remote)
+        val b = device(remote = remote)
+        val baseItem = listOf(GroceryItem("a", "Milk"))
+        a.seedRemote(baseItem, remote)
+        b.seedRemote(baseItem, remote)
+
+        // A sets override and pushes
+        a.repository.saveGroceryItems(
+            listOf(GroceryItem("a", "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS)),
+        )
+
+        // B refreshes to see the override, then toggles isChecked
+        b.repository.refreshFromRemote()
+        b.repository.saveGroceryItems(
+            listOf(GroceryItem("a", "Milk", isChecked = true, categoryOverride = GroceryCategory.DAIRY_EGGS)),
+        )
+
+        // A refreshes
+        a.repository.refreshFromRemote()
+
+        val aItems = a.repository.currentGroceryItems()
+        assertEquals(1, aItems.size)
+        assertEquals(true, aItems.single().isChecked, "toggle should survive on A")
+        assertTrue(aItems.single().categoryOverride == GroceryCategory.DAIRY_EGGS, "override should survive toggle on A")
+
+        val bItems = b.repository.currentGroceryItems()
+        assertEquals(true, bItems.single().isChecked, "toggle should survive on B")
+        assertTrue(bItems.single().categoryOverride == GroceryCategory.DAIRY_EGGS, "override should survive toggle on B")
+    }
+
+    @Test
+    fun `clearing an override on A sticks when B still equals base`() = runTest {
+        val remote = FakeRemoteDataSource()
+        val a = device(remote = remote)
+        val b = device(remote = remote)
+        val baseItem = listOf(GroceryItem("a", "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        a.seedRemote(baseItem, remote)
+        b.seedRemote(baseItem, remote)
+
+        // A clears the override
+        a.repository.saveGroceryItems(
+            listOf(GroceryItem("a", "Milk")),
+        )
+
+        // B refreshes — should see the cleared override
+        b.repository.refreshFromRemote()
+
+        val aItems = a.repository.currentGroceryItems()
+        assertTrue(aItems.single().categoryOverride == null, "A's cleared override should stick on A")
+
+        val bItems = b.repository.currentGroceryItems()
+        assertTrue(bItems.single().categoryOverride == null, "A's cleared override should stick on B")
     }
 }

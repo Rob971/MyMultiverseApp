@@ -1028,4 +1028,17 @@
     <string name="nutrition_ai_generating">جارٍ إعداد اقتراحاتك…</string>
     <string name="auth_have_invitation">لدي دعوة</string>
     <string name="auth_invitation_help">افتح رسالة الدعوة واضغط على الرابط مرة أخرى للانضمام إلى عائلتك. إذا لم تجدها، اطلب من الشخص الذي دعاك إرسالها مجددًا.</string>
+<!-- Grocery categories (S1) -->
+    <string name="nutrition_category_produce">الخضروات والفواكه</string>
+    <string name="nutrition_category_meat_fish">اللحوم والأسماك</string>
+    <string name="nutrition_category_dairy_eggs">الألبان والبيض</string>
+    <string name="nutrition_category_bakery">المخبوزات</string>
+    <string name="nutrition_category_pantry">المؤن</string>
+    <string name="nutrition_category_frozen">المجمدات</string>
+    <string name="nutrition_category_drinks">المشروبات</string>
+    <string name="nutrition_category_household">المنزل</string>
+    <string name="nutrition_category_other">أخرى</string>
+    <string name="nutrition_grocery_all_categories">الكل</string>
+    <string name="nutrition_grocery_move_to_category">نقل إلى فئة</string>
+    <string name="nutrition_grocery_item_category_description">%1$s، %2$s</string>
 </resources>

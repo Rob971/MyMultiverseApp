@@ -207,6 +207,18 @@ object NutritionStringKeys {
         "nutrition_sync_status_pending",
         "nutrition_sync_status_offline",
         "nutrition_sync_status_synced",
+        "nutrition_category_produce",
+        "nutrition_category_meat_fish",
+        "nutrition_category_dairy_eggs",
+        "nutrition_category_bakery",
+        "nutrition_category_pantry",
+        "nutrition_category_frozen",
+        "nutrition_category_drinks",
+        "nutrition_category_household",
+        "nutrition_category_other",
+        "nutrition_grocery_all_categories",
+        "nutrition_grocery_move_to_category",
+        "nutrition_grocery_item_category_description",
     )
 
     val localeDirectories: List<String> = listOf(

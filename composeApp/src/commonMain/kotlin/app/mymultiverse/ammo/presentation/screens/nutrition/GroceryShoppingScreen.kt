@@ -1,18 +1,23 @@
 package app.mymultiverse.ammo.presentation.screens.nutrition
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -29,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import ammo.composeapp.generated.resources.Res
@@ -43,6 +50,9 @@ import ammo.composeapp.generated.resources.nutrition_collaboration_grocery_check
 import ammo.composeapp.generated.resources.nutrition_collaboration_grocery_removed
 import ammo.composeapp.generated.resources.nutrition_grocery_add_button
 import ammo.composeapp.generated.resources.nutrition_grocery_add_hint
+import ammo.composeapp.generated.resources.nutrition_grocery_all_categories
+import ammo.composeapp.generated.resources.nutrition_grocery_move_to_category
+import app.mymultiverse.ammo.presentation.components.groceryCategoryLabel
 import ammo.composeapp.generated.resources.nutrition_grocery_cancel_edit
 import ammo.composeapp.generated.resources.nutrition_grocery_delete_confirm_action
 import ammo.composeapp.generated.resources.nutrition_grocery_delete_confirm_body
@@ -75,12 +85,15 @@ import ammo.composeapp.generated.resources.nutrition_grocery_progress
 import ammo.composeapp.generated.resources.nutrition_grocery_save_edit
 import ammo.composeapp.generated.resources.nutrition_grocery_section_to_buy
 import ammo.composeapp.generated.resources.nutrition_grocery_title
+import ammo.composeapp.generated.resources.nutrition_grocery_item_category_description
 import ammo.composeapp.generated.resources.nutrition_grocery_toggle_item
 import ammo.composeapp.generated.resources.nutrition_grocery_undo_action
 import ammo.composeapp.generated.resources.nutrition_grocery_undo_delete
 import ammo.composeapp.generated.resources.nutrition_week_label
 import org.jetbrains.compose.resources.stringResource
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
+import app.mymultiverse.ammo.domain.nutrition.GroceryCategorizer
 import app.mymultiverse.ammo.domain.nutrition.GroceryGhostPairing
 import app.mymultiverse.ammo.domain.nutrition.NutritionCollaborationActivityKind
 import app.mymultiverse.ammo.domain.nutrition.GroceryListPresentation
@@ -131,6 +144,11 @@ object GroceryListTestTags {
     const val KEEP_SCREEN_ON_TOGGLE = "grocery_keep_screen_on_toggle"
     const val PARTNER_NUDGE_ACTION = "grocery_partner_nudge_action"
     const val WIDE_LAYOUT = "grocery_wide_layout"
+    /** Prefix for category header test tags in the All view. */
+    const val CATEGORY_HEADER_PREFIX = "grocery_category_header_"
+
+    /** Prefix for category filter chip test tags (suffix = GroceryCategory.name). */
+    const val CATEGORY_CHIP_PREFIX = "grocery_category_chip_"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -157,6 +175,7 @@ fun GroceryShoppingScreen(
     var pendingScrollLabel by rememberSaveable { mutableStateOf<String?>(null) }
     var hideCheckedItems by rememberSaveable { mutableStateOf(false) }
     var keepScreenOn by rememberSaveable { mutableStateOf(true) }
+    var selectedCategory by rememberSaveable { mutableStateOf<GroceryCategory?>(null) }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -170,9 +189,28 @@ fun GroceryShoppingScreen(
     val nextWeekLabel = stringResource(Res.string.nutrition_week_next)
     val todayLabel = stringResource(Res.string.nutrition_today)
     val sections = remember(items) { GroceryListPresentation.partition(items) }
-    // Items render in their original list order (in-place); hideCheckedItems filters inline.
-    val displayItems = remember(items, hideCheckedItems) {
+    // visibleItems = hide-checked filter only (no category filter yet)
+    val visibleItems = remember(items, hideCheckedItems) {
         if (hideCheckedItems) items.filter { !it.isChecked } else items
+    }
+    // categoryCounts computed from visibleItems so all chips stay visible after selection
+    val categoryCounts = remember(visibleItems) {
+        GroceryListPresentation.populatedCategoryCounts(visibleItems)
+    }
+    // effectiveSelected falls back to null (All) when the selected category is emptied
+    val effectiveSelected = remember(selectedCategory, categoryCounts) {
+        GroceryListPresentation.resolveSelectedCategory(selectedCategory, categoryCounts)
+    }
+    // Reset selectedCategory to null when it falls back (so it does not silently reappear)
+    LaunchedEffect(effectiveSelected) {
+        if (effectiveSelected != selectedCategory) {
+            selectedCategory = null
+        }
+    }
+    // renderedItems = visibleItems filtered by effectiveSelected
+    val renderedItems = remember(visibleItems, effectiveSelected) {
+        if (effectiveSelected == null) visibleItems
+        else visibleItems.filter { GroceryCategorizer.effectiveCategory(it) == effectiveSelected }
     }
     val checkedCount = sections.completed.size
     val totalCount = items.size
@@ -211,6 +249,7 @@ fun GroceryShoppingScreen(
     )
     val clearCheckedMessage = stringResource(Res.string.nutrition_grocery_clear_checked_undo)
     val collaborationActorUnknown = stringResource(Res.string.nutrition_collaboration_actor_unknown)
+    val moveToCategoryLabel = stringResource(Res.string.nutrition_grocery_move_to_category)
     val partnerNudgeTitle = stringResource(Res.string.nutrition_grocery_partner_nudge_title)
     val partnerNudgeBody = stringResource(Res.string.nutrition_grocery_partner_nudge_body)
     val partnerNudgeAction = stringResource(Res.string.nutrition_grocery_partner_nudge_action)
@@ -338,7 +377,7 @@ fun GroceryShoppingScreen(
             val label = pendingScrollLabel ?: return@LaunchedEffect
             if (items.none { it.label.equals(label, ignoreCase = true) }) return@LaunchedEffect
 
-            val activeIndex = displayItems.indexOfFirst { it.label.equals(label, ignoreCase = true) }
+            val activeIndex = renderedItems.indexOfFirst { it.label.equals(label, ignoreCase = true) }
             if (activeIndex < 0) return@LaunchedEffect
 
             val index = groceryActiveItemListIndex(
@@ -434,7 +473,9 @@ fun GroceryShoppingScreen(
                     toBuySectionTitle = toBuySectionTitle,
                     toBuySectionSubtitle = toBuySectionSubtitle,
                     addButtonLabel = addButtonLabel,
-                    displayItems = displayItems,
+                    categoryCounts = categoryCounts,
+                    effectiveSelected = effectiveSelected,
+                    renderedItems = renderedItems,
                     rawSections = sections,
                     hideCheckedItems = hideCheckedItems,
                     onHideCheckedToggle = { hideCheckedItems = !hideCheckedItems },
@@ -465,9 +506,17 @@ fun GroceryShoppingScreen(
                     onToggle = { screenModel.toggleGroceryItem(it) },
                     onDelete = { item, index -> deleteWithUndo(item, index) },
                     onReorderStep = { itemId, direction ->
-                        screenModel.moveActiveGroceryItem(itemId, direction)
+                        if (selectedCategory != null) {
+                            screenModel.moveActiveGroceryItemWithinCategory(itemId, direction)
+                        } else {
+                            screenModel.moveActiveGroceryItem(itemId, direction)
+                        }
                     },
                     onClearChecked = { clearCheckedWithUndo() },
+                    selectedCategory = selectedCategory,
+                    moveToCategoryLabel = moveToCategoryLabel,
+                    onMoveToCategory = { itemId, category -> screenModel.setGroceryItemCategoryOverride(itemId, category) },
+                    onSelectCategory = { selectedCategory = it },
                     ghostPairingOffer = ghostPairingOffer,
                     onAcceptGhostPairing = { labels ->
                         screenModel.acceptGhostPairing(labels)
@@ -554,7 +603,7 @@ private fun LazyListScope.groceryShoppingListItems(
     toBuySectionTitle: String,
     toBuySectionSubtitle: String,
     addButtonLabel: String,
-    displayItems: List<GroceryItem>,
+    renderedItems: List<GroceryItem>,
     rawSections: GroceryListPresentation.Sections,
     hideCheckedItems: Boolean,
     onHideCheckedToggle: () -> Unit,
@@ -582,6 +631,12 @@ private fun LazyListScope.groceryShoppingListItems(
     onDelete: (GroceryItem, Int) -> Unit,
     onReorderStep: (String, Int) -> Unit,
     onClearChecked: () -> Unit,
+    selectedCategory: GroceryCategory? = null,
+    effectiveSelected: GroceryCategory? = null,
+    categoryCounts: Map<GroceryCategory, Int> = emptyMap(),
+    moveToCategoryLabel: String = "",
+    onMoveToCategory: (String, GroceryCategory) -> Unit = { _, _ -> },
+    onSelectCategory: (GroceryCategory?) -> Unit = {},
     ghostPairingOffer: GroceryGhostPairing.Offer? = null,
     onAcceptGhostPairing: (List<String>) -> Unit = {},
     onDismissGhostPairing: () -> Unit = {},
@@ -636,6 +691,46 @@ private fun LazyListScope.groceryShoppingListItems(
                 color = JourneySemanticColors.inkMuted(),
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
+        }
+    }
+
+    // ── Category chips ───────────────────────────────────────────────────────────
+    if (totalCount > 0) {
+        item(key = "category-chips") {
+            val allCategoriesLabel = stringResource(Res.string.nutrition_grocery_all_categories)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = selectedCategory == null,
+                    onClick = { onSelectCategory(null) },
+                    label = { Text(allCategoriesLabel) },
+                    modifier = Modifier.testTag(GroceryListTestTags.CATEGORY_CHIP_PREFIX + "ALL"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = JourneySemanticColors.brandTealContainer(),
+                        selectedLabelColor = JourneySemanticColors.brandTeal(),
+                    ),
+                )
+                GroceryCategory.entries.forEach { cat ->
+                    val count = categoryCounts[cat] ?: 0
+                    if (count > 0) {
+                        FilterChip(
+                            selected = effectiveSelected == cat,
+                            onClick = { onSelectCategory(cat) },
+                            label = { Text("${groceryCategoryLabel(cat)} ($count)") },
+                            modifier = Modifier.testTag(GroceryListTestTags.CATEGORY_CHIP_PREFIX + cat.name),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = JourneySemanticColors.brandTealContainer(),
+                                selectedLabelColor = JourneySemanticColors.brandTeal(),
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -699,7 +794,7 @@ private fun LazyListScope.groceryShoppingListItems(
                 testTag = GroceryListTestTags.EMPTY_STATE,
             )
         }
-    } else if (displayItems.isEmpty()) {
+    } else if (renderedItems.isEmpty()) {
         // hideCheckedItems=true and all items are checked — show placeholder with show-all CTA
         item(key = "empty-active") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -718,40 +813,102 @@ private fun LazyListScope.groceryShoppingListItems(
             }
         }
     } else {
-        // All items render in their original list order; checked items are styled
-        // with strikethrough in place — they do not move to a separate section.
-        val activeCount = displayItems.count { !it.isChecked }
-        items(
-            items = displayItems,
-            key = { "item-${it.id}" },
-            contentType = { "grocery" },
-        ) { item ->
-            val index = items.indexOfFirst { it.id == item.id }
-            GroceryListItem(
-                item = item,
-                index = index,
-                editingItemId = editingItemId,
-                editLabel = editLabel,
-                editContentDescription = editContentDescription,
-                saveContentDescription = saveContentDescription,
-                cancelEditLabel = cancelEditLabel,
-                confirmDeleteTitle = confirmDeleteTitle,
-                confirmDeleteBody = confirmDeleteBody,
-                confirmDeleteActionLabel = confirmDeleteActionLabel,
-                toggleContentDescription = toggleContentDescription,
-                deleteContentDescription = deleteContentDescription,
-                dragHandleContentDescription = dragHandleContentDescription,
-                enableReorder = canWrite && activeCount > 1,
-                onReorderStep = { direction -> onReorderStep(item.id, direction) },
-                onStartEdit = { onStartEdit(item.id) },
-                onCancelEdit = { onCancelEdit(item.id) },
-                onSaveEdit = { label -> onSaveEdit(item.id, label) },
-                onToggle = { onToggle(item.id) },
-                onDelete = { onDelete(item, index) },
-                readOnly = !canWrite,
-                showDivider = item.id != displayItems.last().id,
-                modifier = Modifier.animateItem(),
-            )
+        val activeCount = renderedItems.count { !it.isChecked }
+        if (effectiveSelected != null) {
+            // Category selected: flat filtered list, no headers
+            items(
+                items = renderedItems,
+                key = { "item-${it.id}" },
+                contentType = { "grocery" },
+            ) { item ->
+                val index = GroceryListPresentation.fullListIndex(items, item.id)
+                GroceryListItem(
+                    item = item,
+                    index = index,
+                    editingItemId = editingItemId,
+                    editLabel = editLabel,
+                    editContentDescription = editContentDescription,
+                    saveContentDescription = saveContentDescription,
+                    cancelEditLabel = cancelEditLabel,
+                    confirmDeleteTitle = confirmDeleteTitle,
+                    confirmDeleteBody = confirmDeleteBody,
+                    confirmDeleteActionLabel = confirmDeleteActionLabel,
+                    toggleContentDescription = toggleContentDescription,
+                    deleteContentDescription = deleteContentDescription,
+                    dragHandleContentDescription = dragHandleContentDescription,
+                    enableReorder = canWrite && activeCount > 1,
+                    onReorderStep = { direction -> onReorderStep(item.id, direction) },
+                    onStartEdit = { onStartEdit(item.id) },
+                    onCancelEdit = { onCancelEdit(item.id) },
+                    onSaveEdit = { label -> onSaveEdit(item.id, label) },
+                    onToggle = { onToggle(item.id) },
+                    onDelete = { onDelete(item, index) },
+                    readOnly = !canWrite,
+                    showDivider = item.id != renderedItems.last().id,
+                    modifier = Modifier.animateItem(),
+                    currentCategory = GroceryCategorizer.effectiveCategory(item),
+                    moveToCategoryLabel = moveToCategoryLabel,
+                    onMoveToCategory = { cat -> onMoveToCategory(item.id, cat) },
+                )
+            }
+        } else {
+            // All: aisle sections with category headers
+            val grouped = GroceryListPresentation.groupAllByCategory(renderedItems)
+            GroceryCategory.entries.forEach { cat ->
+                val catItems = grouped[cat] ?: return@forEach
+                item(
+                    key = "header-${cat.name}",
+                    contentType = "grocery-header",
+                ) {
+                    val headerTag = GroceryListTestTags.CATEGORY_HEADER_PREFIX + cat.name
+                    val count = catItems.size
+                    val label = groceryCategoryLabel(cat)
+                    Text(
+                        text = "$label ($count)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = JourneySemanticColors.inkDeep(),
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp, vertical = 8.dp)
+                            .semantics { heading() }
+                            .testTag(headerTag),
+                    )
+                }
+                items(
+                    items = catItems,
+                    key = { "item-${it.id}" },
+                    contentType = { "grocery" },
+                ) { item ->
+                    val index = GroceryListPresentation.fullListIndex(items, item.id)
+                    GroceryListItem(
+                        item = item,
+                        index = index,
+                        editingItemId = editingItemId,
+                        editLabel = editLabel,
+                        editContentDescription = editContentDescription,
+                        saveContentDescription = saveContentDescription,
+                        cancelEditLabel = cancelEditLabel,
+                        confirmDeleteTitle = confirmDeleteTitle,
+                        confirmDeleteBody = confirmDeleteBody,
+                        confirmDeleteActionLabel = confirmDeleteActionLabel,
+                        toggleContentDescription = toggleContentDescription,
+                        deleteContentDescription = deleteContentDescription,
+                        dragHandleContentDescription = dragHandleContentDescription,
+                        enableReorder = canWrite && activeCount > 1,
+                        onReorderStep = { direction -> onReorderStep(item.id, direction) },
+                        onStartEdit = { onStartEdit(item.id) },
+                        onCancelEdit = { onCancelEdit(item.id) },
+                        onSaveEdit = { label -> onSaveEdit(item.id, label) },
+                        onToggle = { onToggle(item.id) },
+                        onDelete = { onDelete(item, index) },
+                        readOnly = !canWrite,
+                        showDivider = item.id != catItems.last().id,
+                        modifier = Modifier.animateItem(),
+                        currentCategory = GroceryCategorizer.effectiveCategory(item),
+                        moveToCategoryLabel = moveToCategoryLabel,
+                        onMoveToCategory = { cat -> onMoveToCategory(item.id, cat) },
+                    )
+                }
+            }
         }
     }
 }
@@ -781,8 +938,17 @@ private fun GroceryListItem(
     readOnly: Boolean = false,
     showDivider: Boolean = true,
     modifier: Modifier = Modifier,
+    currentCategory: GroceryCategory? = null,
+    moveToCategoryLabel: String = "",
+    onMoveToCategory: (GroceryCategory) -> Unit = {},
 ) {
     val foodEmoji = FoodEmojiCatalog.emojiForGroceryLabel(item.label)
+    val categoryLabel = currentCategory?.let { groceryCategoryLabel(it) }
+    val rowContentDescription = if (categoryLabel != null) {
+        stringResource(Res.string.nutrition_grocery_item_category_description, item.label, categoryLabel)
+    } else {
+        item.label
+    }
     GroceryItemRow(
         item = item,
         isEditing = editingItemId == item.id,
@@ -806,6 +972,10 @@ private fun GroceryListItem(
         dragHandleContentDescription = dragHandleContentDescription,
         onReorderStep = onReorderStep,
         foodEmoji = foodEmoji,
+        currentCategory = currentCategory,
+        moveToCategoryLabel = moveToCategoryLabel,
+        onMoveToCategory = onMoveToCategory,
+        contentDescription = rowContentDescription,
         modifier = modifier,
     )
 }

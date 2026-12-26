@@ -1028,4 +1028,17 @@
     <string name="nutrition_ai_generating">Sto preparando i suggerimenti…</string>
     <string name="auth_have_invitation">Ho un invito</string>
     <string name="auth_invitation_help">Apri il messaggio di invito e tocca di nuovo il link per unirti alla famiglia. Se non lo trovi, chiedi a chi ti ha invitato di inviarlo di nuovo.</string>
+    <!-- Grocery categories (S1) -->
+    <string name="nutrition_category_produce">Frutta e Verdura</string>
+    <string name="nutrition_category_meat_fish">Carne e Pesce</string>
+    <string name="nutrition_category_dairy_eggs">Latticini e Uova</string>
+    <string name="nutrition_category_bakery">Pane e Forno</string>
+    <string name="nutrition_category_pantry">Dispensa</string>
+    <string name="nutrition_category_frozen">Surgelati</string>
+    <string name="nutrition_category_drinks">Bevande</string>
+    <string name="nutrition_category_household">Casa</string>
+    <string name="nutrition_category_other">Altro</string>
+    <string name="nutrition_grocery_all_categories">Tutti</string>
+    <string name="nutrition_grocery_move_to_category">Sposta in categoria</string>
+    <string name="nutrition_grocery_item_category_description">%1$s, %2$s</string>
 </resources>

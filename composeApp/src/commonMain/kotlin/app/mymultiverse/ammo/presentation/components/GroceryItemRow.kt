@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,6 +17,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 import app.mymultiverse.ammo.presentation.platform.JourneyHapticFeedback
 import app.mymultiverse.ammo.presentation.platform.rememberJourneyHapticFeedback
@@ -233,6 +237,10 @@ fun GroceryItemRow(
     onReorderStep: (Int) -> Unit = {},
     foodEmoji: String? = null,
     modifier: Modifier = Modifier,
+    currentCategory: GroceryCategory? = null,
+    moveToCategoryLabel: String = "",
+    onMoveToCategory: (GroceryCategory) -> Unit = {},
+    contentDescription: String? = null,
 ) {
     GroceryFlatRowContent(
         item = item,
@@ -257,6 +265,10 @@ fun GroceryItemRow(
         dragHandleContentDescription = dragHandleContentDescription,
         onReorderStep = onReorderStep,
         foodEmoji = foodEmoji,
+        currentCategory = currentCategory,
+        moveToCategoryLabel = moveToCategoryLabel,
+        onMoveToCategory = onMoveToCategory,
+        contentDescription = contentDescription,
         modifier = modifier
             .fillMaxWidth()
             .testTag("${GroceryItemRowTestTags.ROW_PREFIX}${item.id}"),
@@ -288,9 +300,14 @@ private fun GroceryFlatRowContent(
     onReorderStep: (Int) -> Unit,
     foodEmoji: String? = null,
     modifier: Modifier = Modifier,
+    currentCategory: GroceryCategory? = null,
+    moveToCategoryLabel: String = "",
+    onMoveToCategory: (GroceryCategory) -> Unit = {},
+    contentDescription: String? = null,
 ) {
     var editText by remember(item.id, isEditing) { mutableStateOf(item.label) }
     var showDeleteConfirm by remember(item.id) { mutableStateOf(false) }
+    var showMoveMenu by remember(item.id) { mutableStateOf(false) }
     val performHaptic = rememberJourneyHapticFeedback()
     val fontScale = minOf(maxOf(1f, LocalDensity.current.fontScale), 1.3f)
     val rowMinHeight = (56 * fontScale).dp
@@ -342,7 +359,13 @@ private fun GroceryFlatRowContent(
         )
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription?.let { this.contentDescription = it }
+            },
+    ) {
 
         if (isEditing) {
             // ── Edit mode ────────────────────────────────────────────────────
@@ -516,6 +539,59 @@ private fun GroceryFlatRowContent(
                                 contentDescription = deleteContentDescription,
                                 onClick = { showDeleteConfirm = true },
                             )
+                        }
+
+                        // ── Move to category ────────────────────────────────────
+                        Box {
+                            JourneyIconButton(
+                                onClick = { showMoveMenu = true },
+                                modifier = Modifier
+                                    .size(FamilyLogisticsDesign.minTouchTarget)
+                                    .testTag("grocery_move_${item.id}"),
+                            ) {
+                                Text(
+                                    text = "⋯",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = JourneySemanticColors.inkMuted(),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showMoveMenu,
+                                onDismissRequest = { showMoveMenu = false },
+                            ) {
+                                GroceryCategory.entries.forEach { cat ->
+                                    val isCurrent = cat == currentCategory
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                Text(
+                                                    text = groceryCategoryLabel(cat),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = if (isCurrent) {
+                                                        JourneySemanticColors.brandTeal()
+                                                    } else {
+                                                        JourneySemanticColors.inkDeep()
+                                                    },
+                                                )
+                                                if (isCurrent) {
+                                                    Text(
+                                                        text = "✓",
+                                                        color = JourneySemanticColors.brandTeal(),
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            showMoveMenu = false
+                                            onMoveToCategory(cat)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
