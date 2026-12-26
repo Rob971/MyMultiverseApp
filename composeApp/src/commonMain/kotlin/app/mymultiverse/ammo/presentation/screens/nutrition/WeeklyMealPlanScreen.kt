@@ -128,6 +128,19 @@ import ammo.composeapp.generated.resources.nutrition_favorite_replaced
 import ammo.composeapp.generated.resources.nutrition_favorite_saved
 import ammo.composeapp.generated.resources.nutrition_week_next
 import ammo.composeapp.generated.resources.nutrition_week_previous
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_title
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_section_to_buy
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_section_staples
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_section_already
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_select_all
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_clear_all
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_selected_count
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_add_selected
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_not_now
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_checked
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_unchecked
+import ammo.composeapp.generated.resources.nutrition_meal_grocery_review_disabled
+
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -152,25 +165,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
-@OptIn(ExperimentalMaterial3Api::class)
-/**
- * Temporary string constants for the grocery review sheet, used while the Compose
- * resource generation issue is being investigated.  These replace Res.string.* references.
- */
-private object ReviewLabels {
-    fun title(dish: String) = "Ingredients for $dish"
-    val sectionToBuy: String get() = "To buy"
-    val sectionStaples: String get() = "You may already have these"
-    val sectionAlready: String get() = "Already on your list"
-    val selectAll: String get() = "Select all"
-    val clearAll: String get() = "Clear all"
-    fun selectedCount(n: Int) = "$n selected"
-    fun addSelected(n: Int) = "Add selected ($n)"
-    val notNow: String get() = "Not now"
-    val checked: String get() = "Checked"
-    val unchecked: String get() = "Unchecked"
-    val disabled: String get() = "Already on your list, cannot toggle"
-}
 @Composable
 fun WeeklyMealPlanScreen(
     onBack: () -> Unit,
@@ -774,7 +768,7 @@ private fun WeeklyMealPlanScreenContent(
 }
 // ── Meal grocery review sheet ──────────────────────────────────────────────────────
 
-private object ReviewTestTags {
+object ReviewTestTags {
     const val SHEET = "meal_grocery_review_sheet"
     const val SECTION_TO_BUY = "meal_grocery_review_section_to_buy"
     const val SECTION_STAPLES = "meal_grocery_review_section_staples"
@@ -815,7 +809,7 @@ private fun MealGroceryReviewSheetContent(
                 .testTag(ReviewTestTags.SHEET),
         ) {
             Text(
-                text = ReviewLabels.title(review.dishText),
+                text = stringResource(Res.string.nutrition_meal_grocery_review_title, review.dishText),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -833,19 +827,19 @@ private fun MealGroceryReviewSheetContent(
                     enabled = !allSelected,
                     modifier = Modifier.testTag(ReviewTestTags.SELECT_ALL_BUTTON),
                 ) {
-                    Text(ReviewLabels.selectAll)
+                    Text(stringResource(Res.string.nutrition_meal_grocery_review_select_all))
                 }
                 TextButton(
                     onClick = { onSetAllSelected(false) },
                     enabled = selectedCount > 0,
                     modifier = Modifier.testTag(ReviewTestTags.CLEAR_ALL_BUTTON),
                 ) {
-                    Text(ReviewLabels.clearAll)
+                    Text(stringResource(Res.string.nutrition_meal_grocery_review_clear_all))
                 }
             }
 
             Text(
-                text = ReviewLabels.selectedCount(selectedCount),
+                text = stringResource(Res.string.nutrition_meal_grocery_review_selected_count, selectedCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = JourneySemanticColors.inkMuted(),
                 modifier = Modifier
@@ -865,7 +859,7 @@ LazyColumn(
                 if (toBuy.isNotEmpty()) {
                     item(key = "header_to_buy") {
                         Text(
-                            text = ReviewLabels.sectionToBuy,
+                            text = stringResource(Res.string.nutrition_meal_grocery_review_section_to_buy),
                             style = MaterialTheme.typography.titleSmall,
                             color = JourneySemanticColors.inkMuted(),
                             modifier = Modifier
@@ -887,7 +881,7 @@ LazyColumn(
                 if (staples.isNotEmpty()) {
                     item(key = "header_staples") {
                         Text(
-                            text = ReviewLabels.sectionStaples,
+                            text = stringResource(Res.string.nutrition_meal_grocery_review_section_staples),
                             style = MaterialTheme.typography.titleSmall,
                             color = JourneySemanticColors.inkMuted(),
                             modifier = Modifier
@@ -909,7 +903,7 @@ LazyColumn(
                 if (already.isNotEmpty()) {
                     item(key = "header_already") {
                         Text(
-                            text = ReviewLabels.sectionAlready,
+                            text = stringResource(Res.string.nutrition_meal_grocery_review_section_already),
                             style = MaterialTheme.typography.titleSmall,
                             color = JourneySemanticColors.inkMuted(),
                             modifier = Modifier
@@ -942,7 +936,7 @@ HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         .weight(1f)
                         .testTag(ReviewTestTags.NOT_NOW_BUTTON),
                 ) {
-                    Text(ReviewLabels.notNow)
+                    Text(stringResource(Res.string.nutrition_meal_grocery_review_not_now))
                 }
                 FilledTonalButton(
                     onClick = onConfirm,
@@ -952,7 +946,7 @@ HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         .testTag(ReviewTestTags.ADD_BUTTON),
                 ) {
                     Text(
-                        ReviewLabels.addSelected(selectedCount),
+                        stringResource(Res.string.nutrition_meal_grocery_review_add_selected, selectedCount),
                     )
                 }
             }
@@ -967,12 +961,12 @@ private fun ReviewRow(
     onToggle: () -> Unit,
 ) {
     val checkedDescription = if (isSelected) {
-        ReviewLabels.checked
+        stringResource(Res.string.nutrition_meal_grocery_review_checked)
     } else {
-        ReviewLabels.unchecked
+        stringResource(Res.string.nutrition_meal_grocery_review_unchecked)
     }
     val disabledDescription = if (isDisabled) {
-        ReviewLabels.disabled
+        stringResource(Res.string.nutrition_meal_grocery_review_disabled)
     } else {
         ""
     }

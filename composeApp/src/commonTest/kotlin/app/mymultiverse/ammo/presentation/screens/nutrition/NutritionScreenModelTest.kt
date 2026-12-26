@@ -655,6 +655,36 @@ class NutritionScreenModelTest {
         advanceUntilIdle()
         assertTrue(repository.grocery.value.isEmpty())
     }
+    @Test
+    fun viewerRole_blocksGenerateGroceryForMeal() = runTest(testDispatcher) {
+        val repository = FakeNutritionRepository(weekKey)
+        repository.mealPlan.value = repository.mealPlan.value.copy(
+            days = repository.mealPlan.value.days.toMutableList().also {
+                it[0] = it[0].copy(lunch = "Pasta carbonara")
+            },
+        )
+        val householdRepository = FakeHouseholdRepository(role = HouseholdMemberRole.Viewer)
+        val model = nutritionScreenModel(
+            repository = repository,
+            householdRepository = householdRepository,
+            scope = modelScope,
+        )
+        advanceUntilIdle()
+
+        assertFalse(model.canWriteHouseholdData.value)
+        assertNull(model.mealGroceryLoading.value)
+
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
+        advanceUntilIdle()
+
+        // Viewer guard prevents any publication: no loading, no review, no result, no network call
+        assertNull(model.mealGroceryLoading.value)
+        assertNull(model.mealGroceryReview.value)
+        assertNull(model.mealGroceryResult.value)
+        assertTrue(repository.grocery.value.isEmpty())
+    }
+
+
 
     @Test
     fun activateHousehold_delegatesToSessionCoordinatorAndRefreshesMembers() = runTest(testDispatcher) {
@@ -833,6 +863,48 @@ class NutritionScreenModelTest {
         assertEquals(setOf("Chicken", "Pasta"), repository.grocery.value.map { it.label }.toSet())
         assertEquals(2, model.mealGroceryResult.value?.itemCount)
     }
+
+    @Test
+    fun generateGroceryForMeal_localizedDishName_producesLocalizedIngredients() = runTest(testDispatcher) {
+        // End-to-end: Italian dish stored in plan → generateGroceryForMeal → review shows
+        // localized labels → confirm adds them.
+        // "Pollo alla cacciatora con olive e capperi" is an Italian regional protein lunch.
+        val repository = FakeNutritionRepository(weekKey)
+        repository.mealPlan.value = repository.mealPlan.value.copy(
+            days = repository.mealPlan.value.days.toMutableList().also {
+                it[0] = it[0].copy(lunch = "Pollo alla cacciatora con olive e capperi")
+            },
+        )
+        val ai = LocalNutritionAiAssistantService(
+            responseDelayMs = 0,
+            currentLanguageCode = { "it" },
+        )
+        val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-it-1" }
+        advanceUntilIdle()
+
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Lunedì")
+        advanceUntilIdle()
+
+        // Review is published with the Italian dish name
+        val review = model.mealGroceryReview.value
+        assertNotNull(review)
+        assertEquals("Pollo alla cacciatora con olive e capperi", review.dishText)
+        assertEquals("Lunedì", review.dayLabel)
+        assertEquals(MealSlot.Lunch, review.slot)
+        // Labels are localized (Italian, not English)
+        assertTrue(review.lines.isNotEmpty())
+        assertTrue(review.lines.any { it.label.contains("pollo", ignoreCase = true) || it.label.contains("Petto", ignoreCase = true) })
+        assertTrue(review.lines.none { it.label == "Chicken breast" })
+
+        // Confirm adds the selected labels
+        model.confirmMealGroceryReview()
+        advanceUntilIdle()
+
+        assertTrue(repository.grocery.value.isNotEmpty())
+        assertNull(model.mealGroceryReview.value)
+    }
+
+
 
     @Test
     fun adoptAllAiGrocerySuggestions_leavesPantryStaplesSeparate() = runTest(testDispatcher) {
@@ -1252,6 +1324,8 @@ class NutritionScreenModelTest {
             assertTrue(result.isError)
             assertEquals(AiErrorKind.ServiceUnavailable, result.errorKind)
             assertNull(model.mealGroceryLoading.value)
+            // Failure must not publish a review
+            assertNull(model.mealGroceryReview.value)
         }
 
     // ── applying a generated plan ─────────────────────────────────────────────
