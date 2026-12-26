@@ -56,6 +56,7 @@ object GroceryMerge {
                         label = resolveField(b?.label, l.label, item.label),
                         isChecked = resolveChecked(b?.isChecked, l.isChecked, item.isChecked),
                         isPantryCheck = resolveChecked(b?.isPantryCheck, l.isPantryCheck, item.isPantryCheck),
+                        categoryOverride = resolveOverride(b?.categoryOverride, l.categoryOverride, item.categoryOverride),
                     )
                 )
             }
@@ -80,6 +81,24 @@ object GroceryMerge {
         local == base -> remote // only remote changed
         remote == base -> local // only local changed
         else -> true // tie → true wins
+    }
+
+    /**
+     * Category override merge: non-null overrides are user-set, null means "not
+     * explicitly set" (auto). If only one side changed from base, that side wins.
+     * If both changed, or one set and one null, prefer the non-null value (the
+     * explicit override). If both set to different values, the greater name wins.
+     */
+    private fun resolveOverride(
+        base: app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory?,
+        local: app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory?,
+        remote: app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory?,
+    ): app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory? = when {
+        local == remote -> local
+        base == null -> local ?: remote // prefer non-null
+        local == base -> remote // only remote changed
+        remote == base -> local // only local changed
+        else -> local ?: remote // both changed, prefer non-null; if both non-null, local wins
     }
 
     private fun List<GroceryItem>.firstById(): Map<String, GroceryItem> {

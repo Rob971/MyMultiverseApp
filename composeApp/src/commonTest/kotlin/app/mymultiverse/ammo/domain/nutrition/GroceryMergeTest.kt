@@ -1,5 +1,6 @@
 package app.mymultiverse.ammo.domain.nutrition
 
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -349,5 +350,30 @@ class GroceryMergeTest {
         val result = GroceryMerge.merge(base, local, remote)
 
         assertEquals("remote", result.single().label)
+    }
+
+    // ── Category override merge ─────────────────────────────────────────────────
+
+    @Test
+    fun `override set on device A survives merge on B`() {
+        val base = listOf(item("a", label = "Milk"))
+        val local = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val remote = listOf(item("a", label = "Milk"))
+        val result = GroceryMerge.merge(base, local, remote)
+        assertEquals(GroceryCategory.DAIRY_EGGS, result.single().categoryOverride)
+    }
+
+    @Test
+    fun `override not lost when item toggled on other device`() {
+        val base = listOf(item("a", label = "Milk"))
+        // Local has override + toggled
+        val local = listOf(
+            item("a", label = "Milk", isChecked = true, categoryOverride = GroceryCategory.DAIRY_EGGS),
+        )
+        // Remote toggled too (same state)
+        val remote = listOf(item("a", label = "Milk", isChecked = true))
+        val result = GroceryMerge.merge(base, local, remote)
+        assertEquals(true, result.single().isChecked)
+        assertEquals(GroceryCategory.DAIRY_EGGS, result.single().categoryOverride)
     }
 }

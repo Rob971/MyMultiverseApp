@@ -1028,4 +1028,17 @@
     <string name="nutrition_ai_generating">Sto preparanno 'e cunziglie…</string>
     <string name="auth_have_invitation">Tengo nu invito</string>
     <string name="auth_invitation_help">Arape ’o messaggio cu ll’invito e tocca n’ata vota ’o link pe’ trasì dint’â famiglia. Si nun ’o truove, chiedi a chi t’ha invitato ’e mannartelo n’ata vota.</string>
+<!-- Grocery categories (S1) -->
+    <string name="nutrition_category_produce">Vverdura e Frutta</string>
+    <string name="nutrition_category_meat_fish">Carne e Ppésce</string>
+    <string name="nutrition_category_dairy_eggs">Lattice e Uova</string>
+    <string name="nutrition_category_bakery">Pane e Ffurno</string>
+    <string name="nutrition_category_pantry">Dispensa</string>
+    <string name="nutrition_category_frozen">Surgelate</string>
+    <string name="nutrition_category_drinks">Vevande</string>
+    <string name="nutrition_category_household">Casa</string>
+    <string name="nutrition_category_other">Atro</string>
+    <string name="nutrition_grocery_all_categories">Tutte</string>
+    <string name="nutrition_grocery_move_to_category">Sposta dint'â categoria</string>
+    <string name="nutrition_grocery_item_category_description">%1$s, %2$s</string>
 </resources>

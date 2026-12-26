@@ -1,8 +1,8 @@
 # Manual QA checklist for Firebase App Distribution testers.
 # Single-household model: shared nutrition (grocery + meal plan) for 2+ members.
 
-version: 109
-updated: 2026-12-11
+version: 110
+updated: 2026-12-26
 
 summary: |
   Verify auth, household members on Home, nutrition hub (grocery shopping list and weekly meal plan),
@@ -1446,3 +1446,23 @@ testcases:
       - The download happens in the background and the app is never restarted while it is in the foreground.
       - After backgrounding, the update installs and the reopened app reports the newer version.
       - Dismissing the prompt does not break the app; Check for updates asks Play again.
+  - id: grocery-categories-s1
+    title: Grocery items auto-categorised into aisle groups with filter chips and Move to category (S1)
+    steps:
+      - Open Groceries tab with at least 4-5 items (milk, bread, chicken, apple, pasta).
+      - Observe the category chip row below the section header: "All" + one chip per category with a count.
+      - Verify chips show the correct item counts per category.
+      - Tap a category chip (e.g. Dairy & Eggs); only matching items appear.
+      - Tap "All" to return to the full grouped view.
+      - On a writable item row, tap the ⋮ button (right side) and verify the "Move to category" dropdown lists all 9 categories with the current one marked.
+      - Select a different category; verify the item moves to that category.
+      - Reopen the grocery list after closing the app; verify the moved item stays in its new category.
+      - Verify a household viewer (read-only) does NOT see the ⋮ Move to control.
+    expected:
+      - Chip row shows each non-empty category with a count, horizontally scrollable.
+      - FilterChip uses teal container when selected; "All" is selected by default.
+      - Selected chip survives rotation (rememberSaveable).
+      - Category selection persists across navigation within the app.
+      - The "Move to category" dropdown shows all 9 categories in enum order with ✓ on the current one.
+      - Category override survives app restart (persisted via 5th codec field).
+      - Viewer role sees no move control.

@@ -4,6 +4,7 @@ import app.mymultiverse.ammo.data.nutrition.GroceryGhostPairingDismissStore
 import app.mymultiverse.ammo.domain.model.nutrition.DayMeals
 import app.mymultiverse.ammo.domain.model.nutrition.FavoriteDish
 import app.mymultiverse.ammo.domain.model.nutrition.favoriteKeyFor
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 import app.mymultiverse.ammo.domain.model.nutrition.WeeklyMealPlan
 import app.mymultiverse.ammo.domain.nutrition.GroceryGhostPairing
@@ -597,6 +598,33 @@ class NutritionScreenModel(
                 val current = groceryItems.value
                 val updated = GroceryListPresentation.moveActiveItem(current, itemId, direction)
                 if (updated != current) repository.saveGroceryItems(updated)
+            }
+        }
+    }
+
+    /**
+     * Moves an item within its current category group only.
+     * Used when a category filter is active to prevent moving items across categories.
+     */
+    fun moveActiveGroceryItemWithinCategory(itemId: String, direction: Int) {
+        if (!canWriteHouseholdData.value || direction == 0) return
+        scope.launch {
+            groceryMutex.withLock {
+                val current = groceryItems.value
+                val updated = GroceryListPresentation.moveActiveItemWithinCategory(current, itemId, direction)
+                if (updated != current) repository.saveGroceryItems(updated)
+            }
+        }
+    }
+
+    fun setGroceryItemCategoryOverride(itemId: String, category: GroceryCategory?) {
+        if (!canWriteHouseholdData.value) return
+        scope.launch {
+            groceryMutex.withLock {
+                val updated = groceryItems.value.map { item ->
+                    if (item.id == itemId) item.copy(categoryOverride = category) else item
+                }
+                repository.saveGroceryItems(updated)
             }
         }
     }

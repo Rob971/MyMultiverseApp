@@ -1,18 +1,23 @@
 package app.mymultiverse.ammo.presentation.screens.nutrition
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -43,6 +48,17 @@ import ammo.composeapp.generated.resources.nutrition_collaboration_grocery_check
 import ammo.composeapp.generated.resources.nutrition_collaboration_grocery_removed
 import ammo.composeapp.generated.resources.nutrition_grocery_add_button
 import ammo.composeapp.generated.resources.nutrition_grocery_add_hint
+import ammo.composeapp.generated.resources.nutrition_grocery_all_categories
+import ammo.composeapp.generated.resources.nutrition_grocery_move_to_category
+import ammo.composeapp.generated.resources.nutrition_category_produce
+import ammo.composeapp.generated.resources.nutrition_category_meat_fish
+import ammo.composeapp.generated.resources.nutrition_category_dairy_eggs
+import ammo.composeapp.generated.resources.nutrition_category_bakery
+import ammo.composeapp.generated.resources.nutrition_category_pantry
+import ammo.composeapp.generated.resources.nutrition_category_frozen
+import ammo.composeapp.generated.resources.nutrition_category_drinks
+import ammo.composeapp.generated.resources.nutrition_category_household
+import ammo.composeapp.generated.resources.nutrition_category_other
 import ammo.composeapp.generated.resources.nutrition_grocery_cancel_edit
 import ammo.composeapp.generated.resources.nutrition_grocery_delete_confirm_action
 import ammo.composeapp.generated.resources.nutrition_grocery_delete_confirm_body
@@ -80,7 +96,9 @@ import ammo.composeapp.generated.resources.nutrition_grocery_undo_action
 import ammo.composeapp.generated.resources.nutrition_grocery_undo_delete
 import ammo.composeapp.generated.resources.nutrition_week_label
 import org.jetbrains.compose.resources.stringResource
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
+import app.mymultiverse.ammo.domain.nutrition.GroceryCategorizer
 import app.mymultiverse.ammo.domain.nutrition.GroceryGhostPairing
 import app.mymultiverse.ammo.domain.nutrition.NutritionCollaborationActivityKind
 import app.mymultiverse.ammo.domain.nutrition.GroceryListPresentation
@@ -114,6 +132,19 @@ import app.mymultiverse.ammo.presentation.theme.JourneySemanticColors
 import app.mymultiverse.ammo.presentation.theme.SharedJourneyColors
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+
+/** Maps a [GroceryCategory] to its string resource key for display. */
+internal fun groceryCategoryStringKey(category: GroceryCategory): String = when (category) {
+    GroceryCategory.PRODUCE -> "nutrition_category_produce"
+    GroceryCategory.MEAT_FISH -> "nutrition_category_meat_fish"
+    GroceryCategory.DAIRY_EGGS -> "nutrition_category_dairy_eggs"
+    GroceryCategory.BAKERY -> "nutrition_category_bakery"
+    GroceryCategory.PANTRY -> "nutrition_category_pantry"
+    GroceryCategory.FROZEN -> "nutrition_category_frozen"
+    GroceryCategory.DRINKS -> "nutrition_category_drinks"
+    GroceryCategory.HOUSEHOLD -> "nutrition_category_household"
+    GroceryCategory.OTHER -> "nutrition_category_other"
+}
 
 /** @see GroceryItemRowTestTags */
 object GroceryListTestTags {
@@ -157,6 +188,7 @@ fun GroceryShoppingScreen(
     var pendingScrollLabel by rememberSaveable { mutableStateOf<String?>(null) }
     var hideCheckedItems by rememberSaveable { mutableStateOf(false) }
     var keepScreenOn by rememberSaveable { mutableStateOf(true) }
+    var selectedCategory by rememberSaveable { mutableStateOf<GroceryCategory?>(null) }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -171,8 +203,10 @@ fun GroceryShoppingScreen(
     val todayLabel = stringResource(Res.string.nutrition_today)
     val sections = remember(items) { GroceryListPresentation.partition(items) }
     // Items render in their original list order (in-place); hideCheckedItems filters inline.
-    val displayItems = remember(items, hideCheckedItems) {
-        if (hideCheckedItems) items.filter { !it.isChecked } else items
+    val displayItems = remember(items, hideCheckedItems, selectedCategory) {
+        val filtered = if (hideCheckedItems) items.filter { !it.isChecked } else items
+        if (selectedCategory == null) filtered
+        else filtered.filter { GroceryCategorizer.effectiveCategory(it) == selectedCategory }
     }
     val checkedCount = sections.completed.size
     val totalCount = items.size
@@ -211,6 +245,7 @@ fun GroceryShoppingScreen(
     )
     val clearCheckedMessage = stringResource(Res.string.nutrition_grocery_clear_checked_undo)
     val collaborationActorUnknown = stringResource(Res.string.nutrition_collaboration_actor_unknown)
+    val moveToCategoryLabel = stringResource(Res.string.nutrition_grocery_move_to_category)
     val partnerNudgeTitle = stringResource(Res.string.nutrition_grocery_partner_nudge_title)
     val partnerNudgeBody = stringResource(Res.string.nutrition_grocery_partner_nudge_body)
     val partnerNudgeAction = stringResource(Res.string.nutrition_grocery_partner_nudge_action)
@@ -465,9 +500,17 @@ fun GroceryShoppingScreen(
                     onToggle = { screenModel.toggleGroceryItem(it) },
                     onDelete = { item, index -> deleteWithUndo(item, index) },
                     onReorderStep = { itemId, direction ->
-                        screenModel.moveActiveGroceryItem(itemId, direction)
+                        if (selectedCategory != null) {
+                            screenModel.moveActiveGroceryItemWithinCategory(itemId, direction)
+                        } else {
+                            screenModel.moveActiveGroceryItem(itemId, direction)
+                        }
                     },
                     onClearChecked = { clearCheckedWithUndo() },
+                    selectedCategory = selectedCategory,
+                    moveToCategoryLabel = moveToCategoryLabel,
+                    onMoveToCategory = { itemId, category -> screenModel.setGroceryItemCategoryOverride(itemId, category) },
+                    onSelectCategory = { selectedCategory = it },
                     ghostPairingOffer = ghostPairingOffer,
                     onAcceptGhostPairing = { labels ->
                         screenModel.acceptGhostPairing(labels)
@@ -582,6 +625,10 @@ private fun LazyListScope.groceryShoppingListItems(
     onDelete: (GroceryItem, Int) -> Unit,
     onReorderStep: (String, Int) -> Unit,
     onClearChecked: () -> Unit,
+    selectedCategory: GroceryCategory? = null,
+    moveToCategoryLabel: String = "",
+    onMoveToCategory: (String, GroceryCategory) -> Unit = { _, _ -> },
+    onSelectCategory: (GroceryCategory?) -> Unit = {},
     ghostPairingOffer: GroceryGhostPairing.Offer? = null,
     onAcceptGhostPairing: (List<String>) -> Unit = {},
     onDismissGhostPairing: () -> Unit = {},
@@ -636,6 +683,57 @@ private fun LazyListScope.groceryShoppingListItems(
                 color = JourneySemanticColors.inkMuted(),
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
+        }
+    }
+
+    // ── Category chips ───────────────────────────────────────────────────────────
+    if (totalCount > 0) {
+        item(key = "category-chips") {
+            val allCategoriesLabel = stringResource(Res.string.nutrition_grocery_all_categories)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = selectedCategory == null,
+                    onClick = { onSelectCategory(null) },
+                    label = { Text(allCategoriesLabel) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = JourneySemanticColors.brandTealContainer(),
+                        selectedLabelColor = JourneySemanticColors.brandTeal(),
+                    ),
+                )
+                GroceryCategory.entries.forEach { cat ->
+                    val count = displayItems.count { GroceryCategorizer.effectiveCategory(it) == cat }
+                    if (count > 0) {
+                        val label = stringResource(
+                            when (cat) {
+                                GroceryCategory.PRODUCE -> Res.string.nutrition_category_produce
+                                GroceryCategory.MEAT_FISH -> Res.string.nutrition_category_meat_fish
+                                GroceryCategory.DAIRY_EGGS -> Res.string.nutrition_category_dairy_eggs
+                                GroceryCategory.BAKERY -> Res.string.nutrition_category_bakery
+                                GroceryCategory.PANTRY -> Res.string.nutrition_category_pantry
+                                GroceryCategory.FROZEN -> Res.string.nutrition_category_frozen
+                                GroceryCategory.DRINKS -> Res.string.nutrition_category_drinks
+                                GroceryCategory.HOUSEHOLD -> Res.string.nutrition_category_household
+                                GroceryCategory.OTHER -> Res.string.nutrition_category_other
+                            }
+                        )
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { onSelectCategory(cat) },
+                            label = { Text("$label ($count)") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = JourneySemanticColors.brandTealContainer(),
+                                selectedLabelColor = JourneySemanticColors.brandTeal(),
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -751,6 +849,9 @@ private fun LazyListScope.groceryShoppingListItems(
                 readOnly = !canWrite,
                 showDivider = item.id != displayItems.last().id,
                 modifier = Modifier.animateItem(),
+                currentCategory = GroceryCategorizer.effectiveCategory(item),
+                moveToCategoryLabel = moveToCategoryLabel,
+                onMoveToCategory = { cat -> onMoveToCategory(item.id, cat) },
             )
         }
     }
@@ -781,6 +882,9 @@ private fun GroceryListItem(
     readOnly: Boolean = false,
     showDivider: Boolean = true,
     modifier: Modifier = Modifier,
+    currentCategory: GroceryCategory? = null,
+    moveToCategoryLabel: String = "",
+    onMoveToCategory: (GroceryCategory) -> Unit = {},
 ) {
     val foodEmoji = FoodEmojiCatalog.emojiForGroceryLabel(item.label)
     GroceryItemRow(
@@ -806,6 +910,9 @@ private fun GroceryListItem(
         dragHandleContentDescription = dragHandleContentDescription,
         onReorderStep = onReorderStep,
         foodEmoji = foodEmoji,
+        currentCategory = currentCategory,
+        moveToCategoryLabel = moveToCategoryLabel,
+        onMoveToCategory = onMoveToCategory,
         modifier = modifier,
     )
 }
