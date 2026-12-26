@@ -338,8 +338,6 @@ class NutritionUxInstrumentedTest {
 
 
     @Test
-
-    @Test
     fun mealGroceryReview_togglingRow_changesAddCount() {
         val weekKey = WeekCalendar.currentWeekKey()
         val dayIndex = WeekCalendar.todayIndexInWeek(weekKey) ?: 0
