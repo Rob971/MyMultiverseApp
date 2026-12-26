@@ -146,6 +146,9 @@ object GroceryListTestTags {
     const val WIDE_LAYOUT = "grocery_wide_layout"
     /** Prefix for category header test tags in the All view. */
     const val CATEGORY_HEADER_PREFIX = "grocery_category_header_"
+
+    /** Prefix for category filter chip test tags (suffix = GroceryCategory.name). */
+    const val CATEGORY_CHIP_PREFIX = "grocery_category_chip_"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -706,6 +709,7 @@ private fun LazyListScope.groceryShoppingListItems(
                     selected = selectedCategory == null,
                     onClick = { onSelectCategory(null) },
                     label = { Text(allCategoriesLabel) },
+                    modifier = Modifier.testTag(GroceryListTestTags.CATEGORY_CHIP_PREFIX + "ALL"),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = JourneySemanticColors.brandTealContainer(),
                         selectedLabelColor = JourneySemanticColors.brandTeal(),
@@ -718,6 +722,7 @@ private fun LazyListScope.groceryShoppingListItems(
                             selected = effectiveSelected == cat,
                             onClick = { onSelectCategory(cat) },
                             label = { Text("${groceryCategoryLabel(cat)} ($count)") },
+                            modifier = Modifier.testTag(GroceryListTestTags.CATEGORY_CHIP_PREFIX + cat.name),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = JourneySemanticColors.brandTealContainer(),
                                 selectedLabelColor = JourneySemanticColors.brandTeal(),

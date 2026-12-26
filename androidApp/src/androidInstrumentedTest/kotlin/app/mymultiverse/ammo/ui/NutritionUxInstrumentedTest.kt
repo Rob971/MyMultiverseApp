@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -1378,8 +1377,8 @@ class NutritionUxInstrumentedTest {
         val produceY = produceHeader.getBoundsInRoot().top
         val meatFishY = meatFishHeader.getBoundsInRoot().top
         val dairyEggsY = dairyEggsHeader.getBoundsInRoot().top
-        assertTrue(produceY < meatFishY, "PRODUCE should appear before MEAT_FISH")
-        assertTrue(meatFishY < dairyEggsY, "MEAT_FISH should appear before DAIRY_EGGS")
+        assertTrue("PRODUCE should appear before MEAT_FISH", produceY < meatFishY)
+        assertTrue("MEAT_FISH should appear before DAIRY_EGGS", meatFishY < dairyEggsY)
     }
 
     @Test
@@ -1401,8 +1400,9 @@ class NutritionUxInstrumentedTest {
 
         composeRule.waitForState(screenModel.groceryItems) { it.size == 2 }
 
-        // Click the PRODUCE chip — text is localized, match on the category label
-        composeRule.onNodeWithText("Produce").performScrollTo().performClick()
+        // Click the PRODUCE chip by tag (chip text carries a count suffix and is localized)
+        composeRule.onNodeWithTag(GroceryListTestTags.CATEGORY_CHIP_PREFIX + GroceryCategory.PRODUCE.name)
+            .performClick()
         composeRule.waitForIdle()
 
         // Only PRODUCE items shown
@@ -1505,4 +1505,4 @@ class NutritionUxInstrumentedTest {
         // The move button should not exist in read-only mode
         composeRule.onNodeWithTag("grocery_move_1").assertDoesNotExist()
     }
-
+}
