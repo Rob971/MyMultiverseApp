@@ -175,4 +175,26 @@ class GroceryCategorizerTest {
         // whole-token matching must not match "pepe" (PANTRY) inside "peperonata"
         assertEquals(GroceryCategory.OTHER, GroceryCategorizer.categorize("peperonata"))
     }
+
+    // ── Leading-quantity stripping ───────────────────────────────────────────────
+
+    @Test
+    fun `2 lemons is PRODUCE`() {
+        assertEquals(GroceryCategory.PRODUCE, GroceryCategorizer.categorize("2 lemons"))
+    }
+
+    @Test
+    fun `2 garlic is PRODUCE`() {
+        assertEquals(GroceryCategory.PRODUCE, GroceryCategorizer.categorize("2 garlic"))
+    }
+
+    @Test
+    fun `1 latte is DAIRY_EGGS`() {
+        assertEquals(GroceryCategory.DAIRY_EGGS, GroceryCategorizer.categorize("1 latte"))
+    }
+
+    @Test
+    fun `3 uova is DAIRY_EGGS`() {
+        assertEquals(GroceryCategory.DAIRY_EGGS, GroceryCategorizer.categorize("3 uova"))
+    }
 }

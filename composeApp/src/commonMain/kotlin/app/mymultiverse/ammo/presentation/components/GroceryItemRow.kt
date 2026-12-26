@@ -559,7 +559,7 @@ private fun GroceryFlatRowContent(
                                                 modifier = Modifier.fillMaxWidth(),
                                             ) {
                                                 Text(
-                                                    text = cat.name, // placeholder; caller should pass localized name
+                                                    text = groceryCategoryLabel(cat),
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = if (isCurrent) {
                                                         JourneySemanticColors.brandTeal()

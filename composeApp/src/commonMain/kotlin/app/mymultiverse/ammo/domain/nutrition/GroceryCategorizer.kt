@@ -350,7 +350,7 @@ object GroceryCategorizer {
     }
 
     private val LEADING_QUANTITY_REGEX = Regex(
-        """^\d+(?:\s*[.,]\s*\d+)?\s*(?:g|kg|ml|l|cl|dl|oz|lb|pz|pcs|pieces|bottles|cans|x)\s*"""
+        """^\d+(?:\s*[.,]\s*\d+)?\s*(?:g|kg|ml|l|cl|dl|oz|lb|pz|pcs|pieces|bottles|cans|x)(?![a-z])\s*"""
     )
 
     private val DIACRITICS_MAP: Map<Char, Char> = buildMap {
