@@ -16,7 +16,8 @@ class GroceryMergeTest {
         label: String = id,
         isChecked: Boolean = false,
         isPantryCheck: Boolean = false,
-    ) = GroceryItem(id, label, isChecked, isPantryCheck)
+        categoryOverride: GroceryCategory? = null,
+    ) = GroceryItem(id, label, isChecked, isPantryCheck, categoryOverride)
 
     private fun idsOf(items: List<GroceryItem>) = items.map { it.id }
 
@@ -375,5 +376,34 @@ class GroceryMergeTest {
         val result = GroceryMerge.merge(base, local, remote)
         assertEquals(true, result.single().isChecked)
         assertEquals(GroceryCategory.DAIRY_EGGS, result.single().categoryOverride)
+    }
+
+    @Test
+    fun `clearing override on one device sticks when other still equals base`() {
+        val base = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        // Local cleared the override
+        val local = listOf(item("a", label = "Milk"))
+        // Remote still has the base value
+        val remote = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val result = GroceryMerge.merge(base, local, remote)
+        assertEquals(null, result.single().categoryOverride, "cleared override should stick")
+    }
+
+    @Test
+    fun `both devices set different overrides — local wins`() {
+        val base = listOf(item("a", label = "Milk"))
+        val local = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val remote = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.PANTRY))
+        val result = GroceryMerge.merge(base, local, remote)
+        assertEquals(GroceryCategory.DAIRY_EGGS, result.single().categoryOverride, "local override should win")
+    }
+
+    @Test
+    fun `both devices set different overrides with base also set — local wins`() {
+        val base = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.FROZEN))
+        val local = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val remote = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.PANTRY))
+        val result = GroceryMerge.merge(base, local, remote)
+        assertEquals(GroceryCategory.DAIRY_EGGS, result.single().categoryOverride, "local override should win when both changed")
     }
 }

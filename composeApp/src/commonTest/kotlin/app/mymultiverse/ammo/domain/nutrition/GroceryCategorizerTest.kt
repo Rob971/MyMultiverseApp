@@ -163,4 +163,11 @@ class GroceryCategorizerTest {
     fun `yogurt greco is DAIRY_EGGS`() {
         assertEquals(GroceryCategory.DAIRY_EGGS, GroceryCategorizer.categorize("yogurt greco"))
     }
+
+    @Test
+    fun `peperonata is OTHER not PANTRY from pepe substring`() {
+        // "peperonata" contains "pepe" as substring but not as whole token;
+        // whole-token matching must not match "pepe" (PANTRY) inside "peperonata"
+        assertEquals(GroceryCategory.OTHER, GroceryCategorizer.categorize("peperonata"))
+    }
 }

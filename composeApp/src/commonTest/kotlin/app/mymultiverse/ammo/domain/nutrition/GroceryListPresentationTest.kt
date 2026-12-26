@@ -110,7 +110,7 @@ class GroceryListPresentationTest {
     // ── Category grouping ──────────────────────────────────────────────────────
 
     private val categorizer: (GroceryItem) -> GroceryCategory = { item ->
-        when {
+        item.categoryOverride ?: when {
             item.label.contains("milk", ignoreCase = true) ||
                 item.label.contains("cheese", ignoreCase = true) ||
                 item.label.contains("yogurt", ignoreCase = true) -> GroceryCategory.DAIRY_EGGS

@@ -1,6 +1,7 @@
 package app.mymultiverse.ammo.data.repository
 
 import app.mymultiverse.ammo.domain.model.nutrition.DayMeals
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 import app.mymultiverse.ammo.domain.model.nutrition.WeeklyMealPlan
 import kotlin.test.Test
@@ -116,5 +117,70 @@ class NutritionStorageCodecTest {
 
         assertEquals("a b", decoded.days.first().lunch)
         assertEquals("c d", decoded.days.first().dinner)
+    }
+
+    // ── Category override codec ─────────────────────────────────────────────────
+
+    @Test
+    fun encodeDecodeGrocery_roundTripsOverride() {
+        val items = listOf(
+            GroceryItem(id = "1", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS),
+            GroceryItem(id = "2", label = "Chicken", categoryOverride = null),
+        )
+        val decoded = NutritionStorageCodec.decodeGrocery(NutritionStorageCodec.encodeGrocery(items))
+        assertEquals(items, decoded)
+    }
+
+    @Test
+    fun decodeGrocery_legacy4fieldDefaultsOverrideToNull() {
+        val raw = "1\u001FMilk\u001Ffalse\u001Ffalse"
+        val decoded = NutritionStorageCodec.decodeGrocery(raw)
+        assertEquals(null, decoded.single().categoryOverride)
+    }
+
+    @Test
+    fun decodeGrocery_legacy3fieldDefaultsOverrideToNull() {
+        val raw = "1\u001FMilk\u001Ffalse"
+        val decoded = NutritionStorageCodec.decodeGrocery(raw)
+        assertEquals(null, decoded.single().categoryOverride)
+    }
+
+    @Test
+    fun decodeGrocery_unknownEnumNameDecodesToNull() {
+        val raw = "1\u001FMilk\u001Ffalse\u001Ffalse\u001FUNKNOWN_CATEGORY"
+        val decoded = NutritionStorageCodec.decodeGrocery(raw)
+        assertEquals(null, decoded.single().categoryOverride)
+    }
+
+    @Test
+    fun decodeGrocery_oldDecoderBodyOnNew5FieldRecordYieldsSameItems() {
+        // Verbatim copy of the OLD 4-field decodeGrocery body applied to a 5-field record
+        fun oldDecodeGrocery(raw: String?): List<GroceryItem> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return raw.split('\u001E').mapNotNull { record ->
+                val parts = record.split('\u001F')
+                if (parts.size < 3) return@mapNotNull null
+                GroceryItem(
+                    id = parts[0],
+                    label = parts[1],
+                    isChecked = parts[2].toBooleanStrictOrNull() ?: false,
+                    isPantryCheck = parts.getOrNull(3)?.toBooleanStrictOrNull() ?: false,
+                )
+            }
+        }
+        val encoded = NutritionStorageCodec.encodeGrocery(
+            listOf(
+                GroceryItem(id = "1", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS),
+                GroceryItem(id = "2", label = "Bread"),
+            )
+        )
+        val oldResult = oldDecodeGrocery(encoded)
+        // The old decoder ignores the 5th field, so overrides are null
+        assertEquals(2, oldResult.size)
+        assertEquals(null, oldResult[0].categoryOverride)
+        assertEquals(null, oldResult[1].categoryOverride)
+        // But label, isChecked, isPantryCheck should match
+        assertEquals("Milk", oldResult[0].label)
+        assertEquals("Bread", oldResult[1].label)
     }
 }

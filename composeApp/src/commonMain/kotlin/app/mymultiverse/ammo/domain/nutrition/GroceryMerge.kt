@@ -1,5 +1,6 @@
 package app.mymultiverse.ammo.domain.nutrition
 
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 
 /**
@@ -85,20 +86,21 @@ object GroceryMerge {
 
     /**
      * Category override merge: non-null overrides are user-set, null means "not
-     * explicitly set" (auto). If only one side changed from base, that side wins.
-     * If both changed, or one set and one null, prefer the non-null value (the
-     * explicit override). If both set to different values, the greater name wins.
+     * explicitly set" (auto). If only one side changed from base, that side wins
+     * (including a change to null — clearing an override on one device sticks).
+     * If both changed, local wins. If base is null and exactly one side is non-null,
+     * the non-null wins.
      */
     private fun resolveOverride(
-        base: app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory?,
-        local: app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory?,
-        remote: app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory?,
-    ): app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory? = when {
+        base: GroceryCategory?,
+        local: GroceryCategory?,
+        remote: GroceryCategory?,
+    ): GroceryCategory? = when {
         local == remote -> local
         base == null -> local ?: remote // prefer non-null
         local == base -> remote // only remote changed
         remote == base -> local // only local changed
-        else -> local ?: remote // both changed, prefer non-null; if both non-null, local wins
+        else -> local // both changed to different values → local wins
     }
 
     private fun List<GroceryItem>.firstById(): Map<String, GroceryItem> {

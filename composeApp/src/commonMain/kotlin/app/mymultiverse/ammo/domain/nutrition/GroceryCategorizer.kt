@@ -25,16 +25,21 @@ object GroceryCategorizer {
 
     fun categorize(label: String): GroceryCategory {
         val normalized = normalize(label) ?: return GroceryCategory.OTHER
-        val best = entries.maxByOrNull { (phrase, _) ->
-            if (matches(normalized, phrase.text)) phrase.wordCount else -1
-        }
-        return best?.category ?: GroceryCategory.OTHER
+        return entries
+            .filter { matches(normalized, it.phrase) }
+            .maxByOrNull { it.phrase.wordCount }
+            ?.category ?: GroceryCategory.OTHER
     }
 
     // ── Internal data ──────────────────────────────────────────────────────────
 
     private data class PhraseEntry(val phrase: NormalizedPhrase, val category: GroceryCategory)
-    private data class NormalizedPhrase(val text: String, val wordCount: Int)
+    private data class NormalizedPhrase(
+        val text: String,
+        val wordCount: Int,
+        /** Pre-built word-boundary regex for single-word phrases; null for multi-word. */
+        val boundaryPattern: Regex?,
+    )
 
     // PRODUCE
     private val producePhrases = arrayOf(
@@ -132,6 +137,7 @@ object GroceryCategorizer {
     private val dairyEggsPhrases = arrayOf(
         "milk", "latte",
         "whole milk", "latte intero",
+        "eggs", "uova",
         "cheese", "formaggio",
         "mozzarella",
         "parmesan", "parmigiano",
@@ -309,10 +315,14 @@ object GroceryCategorizer {
             val normalized = normalize(phrase)
             if (normalized != null) {
                 val wc = normalized.count { it == ' ' } + 1
-                add(PhraseEntry(NormalizedPhrase(normalized, wc), category))
+                val boundary = if (wc == 1) Regex("(?:^|\\s)${Regex.escape(normalized)}(?:$|\\s)") else null
+                add(PhraseEntry(NormalizedPhrase(normalized, wc, boundary), category))
             }
         }
     }
+
+    /** Collapse runs of whitespace into a single space. */
+    private val WHITESPACE_COLLAPSE = Regex("\\s+")
 
     /**
      * Normalize a label for matching: lowercase, strip diacritics, drop leading
@@ -324,21 +334,19 @@ object GroceryCategorizer {
         val deaccented = s.map { c -> DIACRITICS_MAP[c] ?: c }.joinToString("")
         val stripped = deaccented.replace(LEADING_QUANTITY_REGEX, "").trim()
         if (stripped.isEmpty()) return null
-        return stripped.replace(Regex("\\s+"), " ")
+        return stripped.replace(WHITESPACE_COLLAPSE, " ")
     }
 
     /**
      * Check if the normalized label contains the normalized phrase as a whole-token
      * match (or exact match for multi-word phrases).
      */
-    private fun matches(normalized: String, phrase: String): Boolean {
-        if (normalized == phrase) return true
-        val phraseWords = phrase.split(' ')
-        if (phraseWords.size > 1) {
-            return normalized.contains(phrase)
+    private fun matches(normalized: String, phrase: NormalizedPhrase): Boolean {
+        if (normalized == phrase.text) return true
+        if (phrase.wordCount > 1) {
+            return normalized.contains(phrase.text)
         }
-        val wordPattern = Regex("(?:^|\\s)${Regex.escape(phrase)}(?:$|\\s)")
-        return wordPattern.containsMatchIn(normalized)
+        return phrase.boundaryPattern?.containsMatchIn(normalized) == true
     }
 
     private val LEADING_QUANTITY_REGEX = Regex(
