@@ -1041,4 +1041,16 @@
     <string name="nutrition_grocery_all_categories">Tous</string>
     <string name="nutrition_grocery_move_to_category">Déplacer vers catégorie</string>
     <string name="nutrition_grocery_item_category_description">%1$s, %2$s</string>
+    <string name="nutrition_meal_grocery_review_title">Ingrédients pour %1$s</string>
+    <string name="nutrition_meal_grocery_review_section_to_buy">À acheter</string>
+    <string name="nutrition_meal_grocery_review_section_staples">Vous avez peut-être déjà ces articles</string>
+    <string name="nutrition_meal_grocery_review_section_already">Déjà sur votre liste</string>
+    <string name="nutrition_meal_grocery_review_select_all">Tout sélectionner</string>
+    <string name="nutrition_meal_grocery_review_clear_all">Tout effacer</string>
+    <string name="nutrition_meal_grocery_review_selected_count">%1$d sélectionné(s)</string>
+    <string name="nutrition_meal_grocery_review_add_selected">Ajouter sélectionnés (%1$d)</string>
+    <string name="nutrition_meal_grocery_review_not_now">Pas maintenant</string>
+    <string name="nutrition_meal_grocery_review_checked">Coché</string>
+    <string name="nutrition_meal_grocery_review_unchecked">Décoché</string>
+    <string name="nutrition_meal_grocery_review_disabled">Déjà sur votre liste, impossible de modifier</string>
 </resources>

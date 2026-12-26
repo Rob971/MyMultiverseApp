@@ -10,6 +10,7 @@ import app.mymultiverse.ammo.domain.model.nutrition.WeeklyMealPlan
 import app.mymultiverse.ammo.domain.nutrition.GroceryGhostPairing
 import app.mymultiverse.ammo.domain.nutrition.GroceryListPresentation
 import app.mymultiverse.ammo.domain.nutrition.GroceryPartnerNudge
+import app.mymultiverse.ammo.domain.nutrition.MealGroceryReview
 import app.mymultiverse.ammo.domain.nutrition.NutritionPartnerNudge
 import app.mymultiverse.ammo.domain.nutrition.MealPlanGenerationScope
 import app.mymultiverse.ammo.domain.nutrition.SeasonalWeekSuggester
@@ -399,6 +400,9 @@ class NutritionScreenModel(
 
     private val _mealGroceryResult = MutableStateFlow<MealGroceryResult?>(null)
     val mealGroceryResult: StateFlow<MealGroceryResult?> = _mealGroceryResult.asStateFlow()
+
+    private val _mealGroceryReview = MutableStateFlow<MealGroceryReview.Review?>(null)
+    val mealGroceryReview: StateFlow<MealGroceryReview.Review?> = _mealGroceryReview.asStateFlow()
 
     private val _mealPlanAcceptUndo = MutableStateFlow<MealPlanAcceptUndo?>(null)
     val mealPlanAcceptUndo: StateFlow<MealPlanAcceptUndo?> = _mealPlanAcceptUndo.asStateFlow()
@@ -1016,12 +1020,21 @@ class NutritionScreenModel(
             try {
                 aiAssistant.generateGroceryForMeal(mealText)
                     .onSuccess { labels ->
-                        val addedCount = appendMealGroceryLabels(labels)
-                        _mealGroceryResult.value = MealGroceryResult(
-                            itemCount = addedCount,
-                            dayLabel = dayLabel,
-                            slot = slot,
-                        )
+                        if (labels.isEmpty()) {
+                            _mealGroceryResult.value = MealGroceryResult(
+                                itemCount = 0,
+                                dayLabel = dayLabel,
+                                slot = slot,
+                            )
+                        } else {
+                            _mealGroceryReview.value = MealGroceryReview.build(
+                                dayLabel = dayLabel,
+                                slot = slot,
+                                dishText = mealText,
+                                labels = labels,
+                                grocery = groceryItems.value,
+                            )
+                        }
                     }
                     .onFailure { error ->
                         _mealGroceryResult.value = MealGroceryResult(
@@ -1036,6 +1049,60 @@ class NutritionScreenModel(
                 _mealGroceryLoading.value = null  // Always clear — even on cancellation
             }
         }
+    }
+
+    fun toggleMealGroceryReviewLine(label: String) {
+        if (!canWriteHouseholdData.value) return
+        val review = _mealGroceryReview.value ?: return
+        val line = review.lines.firstOrNull { it.label == label } ?: return
+        if (line.kind == MealGroceryReview.Kind.ALREADY_ON_LIST) return
+        val updated = review.selected.toMutableSet()
+        if (label in updated) updated.remove(label) else updated.add(label)
+        _mealGroceryReview.value = review.copy(selected = updated)
+    }
+
+    fun setAllMealGroceryReviewSelected(selected: Boolean) {
+        if (!canWriteHouseholdData.value) return
+        val review = _mealGroceryReview.value ?: return
+        val updated = if (selected) {
+            review.lines
+                .filter { it.kind != MealGroceryReview.Kind.ALREADY_ON_LIST }
+                .map { it.label }
+                .toSet()
+        } else {
+            emptySet()
+        }
+        _mealGroceryReview.value = review.copy(selected = updated)
+    }
+
+    fun confirmMealGroceryReview() {
+        if (!canWriteHouseholdData.value) return
+        val review = _mealGroceryReview.value ?: return
+        val selectedLabels = review.lines
+            .filter { it.label in review.selected }
+            .map { it.label }
+        if (selectedLabels.isEmpty()) {
+            dismissMealGroceryReview()
+            _mealGroceryResult.value = MealGroceryResult(
+                itemCount = 0,
+                dayLabel = review.dayLabel,
+                slot = review.slot,
+            )
+            return
+        }
+        _mealGroceryReview.value = null
+        scope.launch {
+            val addedCount = appendMealGroceryLabels(selectedLabels)
+            _mealGroceryResult.value = MealGroceryResult(
+                itemCount = addedCount,
+                dayLabel = review.dayLabel,
+                slot = review.slot,
+            )
+        }
+    }
+
+    fun dismissMealGroceryReview() {
+        _mealGroceryReview.value = null
     }
 
     fun generateGroceryForAllPlannedMeals() {
