@@ -406,4 +406,28 @@ class GroceryMergeTest {
         val result = GroceryMerge.merge(base, local, remote)
         assertEquals(GroceryCategory.DAIRY_EGGS, result.single().categoryOverride, "local override should win when both changed")
     }
+
+    // ---------------------------------------------------------------
+    // 13. resolveOverride — local == base and remote == base branches
+    // ---------------------------------------------------------------
+
+    @Test
+    fun `resolveOverride — local equals base, remote changed wins`() {
+        val base = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val local = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val remote = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.PANTRY))
+        val result = GroceryMerge.merge(base, local, remote)
+        assertEquals(GroceryCategory.PANTRY, result.single().categoryOverride,
+            "local == base → remote override should win")
+    }
+
+    @Test
+    fun `resolveOverride — remote equals base, local changed wins`() {
+        val base = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val local = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.PANTRY))
+        val remote = listOf(item("a", label = "Milk", categoryOverride = GroceryCategory.DAIRY_EGGS))
+        val result = GroceryMerge.merge(base, local, remote)
+        assertEquals(GroceryCategory.PANTRY, result.single().categoryOverride,
+            "remote == base → local override should win")
+    }
 }

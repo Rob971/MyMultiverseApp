@@ -63,6 +63,11 @@ class GroceryCategorizerTest {
     }
 
     @Test
+    fun `eggs is DAIRY_EGGS`() {
+        assertEquals(GroceryCategory.DAIRY_EGGS, GroceryCategorizer.categorize("eggs"))
+    }
+
+    @Test
     fun `Mozzarella is DAIRY_EGGS`() {
         assertEquals(GroceryCategory.DAIRY_EGGS, GroceryCategorizer.categorize("Mozzarella"))
     }
