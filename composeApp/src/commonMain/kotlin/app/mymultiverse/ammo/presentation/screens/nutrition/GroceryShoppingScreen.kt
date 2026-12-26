@@ -85,6 +85,7 @@ import ammo.composeapp.generated.resources.nutrition_grocery_progress
 import ammo.composeapp.generated.resources.nutrition_grocery_save_edit
 import ammo.composeapp.generated.resources.nutrition_grocery_section_to_buy
 import ammo.composeapp.generated.resources.nutrition_grocery_title
+import ammo.composeapp.generated.resources.nutrition_grocery_item_category_description
 import ammo.composeapp.generated.resources.nutrition_grocery_toggle_item
 import ammo.composeapp.generated.resources.nutrition_grocery_undo_action
 import ammo.composeapp.generated.resources.nutrition_grocery_undo_delete
@@ -815,7 +816,7 @@ private fun LazyListScope.groceryShoppingListItems(
                 key = { "item-${it.id}" },
                 contentType = { "grocery" },
             ) { item ->
-                val index = items.indexOfFirst { it.id == item.id }
+                val index = GroceryListPresentation.fullListIndex(items, item.id)
                 GroceryListItem(
                     item = item,
                     index = index,
@@ -850,12 +851,10 @@ private fun LazyListScope.groceryShoppingListItems(
             val grouped = GroceryListPresentation.groupAllByCategory(renderedItems)
             GroceryCategory.entries.forEach { cat ->
                 val catItems = grouped[cat] ?: return@forEach
-                val allRendered = renderedItems
                 item(
                     key = "header-${cat.name}",
                     contentType = "grocery-header",
                 ) {
-                    val isExpanded = true
                     val headerTag = GroceryListTestTags.CATEGORY_HEADER_PREFIX + cat.name
                     val count = catItems.size
                     val label = groceryCategoryLabel(cat)
@@ -874,7 +873,7 @@ private fun LazyListScope.groceryShoppingListItems(
                     key = { "item-${it.id}" },
                     contentType = { "grocery" },
                 ) { item ->
-                    val index = allRendered.indexOfFirst { it.id == item.id }
+                    val index = GroceryListPresentation.fullListIndex(items, item.id)
                     GroceryListItem(
                         item = item,
                         index = index,
@@ -939,6 +938,12 @@ private fun GroceryListItem(
     onMoveToCategory: (GroceryCategory) -> Unit = {},
 ) {
     val foodEmoji = FoodEmojiCatalog.emojiForGroceryLabel(item.label)
+    val categoryLabel = currentCategory?.let { groceryCategoryLabel(it) }
+    val rowContentDescription = if (categoryLabel != null) {
+        stringResource(Res.string.nutrition_grocery_item_category_description, item.label, categoryLabel)
+    } else {
+        item.label
+    }
     GroceryItemRow(
         item = item,
         isEditing = editingItemId == item.id,
@@ -965,6 +970,7 @@ private fun GroceryListItem(
         currentCategory = currentCategory,
         moveToCategoryLabel = moveToCategoryLabel,
         onMoveToCategory = onMoveToCategory,
+        contentDescription = rowContentDescription,
         modifier = modifier,
     )
 }

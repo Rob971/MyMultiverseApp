@@ -5,6 +5,7 @@ import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class GroceryListPresentationTest {
@@ -308,4 +309,65 @@ class GroceryListPresentationTest {
         assertEquals(setOf(GroceryCategory.MEAT_FISH), grouped.keys)
         assertFalse(GroceryCategory.DAIRY_EGGS in grouped)
     }
+
+    // ── fullListIndex ──────────────────────────────────────────────────────────────
+
+    @Test
+    fun `fullListIndex returns correct index in full list`() {
+        val items = listOf(
+            GroceryItem("1", "Milk", isChecked = false),
+            GroceryItem("2", "Bread", isChecked = true),
+            GroceryItem("3", "Eggs", isChecked = false),
+        )
+        assertEquals(0, GroceryListPresentation.fullListIndex(items, "1"))
+        assertEquals(1, GroceryListPresentation.fullListIndex(items, "2"))
+        assertEquals(2, GroceryListPresentation.fullListIndex(items, "3"))
+    }
+
+    @Test
+    fun `fullListIndex differs from filtered index when hide-checked is on`() {
+        val items = listOf(
+            GroceryItem("1", "Milk", isChecked = false),
+            GroceryItem("2", "Bread", isChecked = true),
+            GroceryItem("3", "Eggs", isChecked = false),
+        )
+        val filtered = items.filter { !it.isChecked } // simulate hide-checked
+        // filtered = [Milk(id=1), Eggs(id=3)]
+        assertEquals(0, filtered.indexOfFirst { it.id == "1" })
+        assertEquals(1, filtered.indexOfFirst { it.id == "3" })
+        // But in the full list:
+        assertEquals(0, GroceryListPresentation.fullListIndex(items, "1"))
+        assertEquals(2, GroceryListPresentation.fullListIndex(items, "3"))
+    }
+
+    /** Negative control: using the filtered index would restore at the wrong position. */
+    @Test
+    fun `filtered index differs from full index for checked-out item`() {
+        val items = listOf(
+            GroceryItem("1", "Milk", isChecked = false),
+            GroceryItem("2", "Bread", isChecked = true),
+            GroceryItem("3", "Eggs", isChecked = false),
+        )
+        val filtered = items.filter { !it.isChecked }
+        // Item "3" (Eggs) is at filtered index 1 but full index 2
+        val wrongIndex = filtered.indexOfFirst { it.id == "3" }
+        val correctIndex = GroceryListPresentation.fullListIndex(items, "3")
+        assertEquals(1, wrongIndex)
+        assertEquals(2, correctIndex)
+        // Using wrongIndex to restore would insert Eggs at position 1 instead of 2
+        val restoredWithWrongIndex = items.toMutableList().apply {
+            // Simulate: delete item "3", then restore at wrongIndex (1)
+            removeAt(2) // remove Eggs
+            add(1, GroceryItem("3", "Eggs", isChecked = false)) // restore at wrong position
+        }
+        val restoredWithCorrectIndex = items.toMutableList().apply {
+            removeAt(2)
+            add(2, GroceryItem("3", "Eggs", isChecked = false))
+        }
+        // The wrong restore puts Eggs BEFORE Bread instead of AFTER Bread
+        assertEquals(listOf("1", "3", "2"), restoredWithWrongIndex.map { it.id })
+        assertEquals(listOf("1", "2", "3"), restoredWithCorrectIndex.map { it.id })
+        assertNotEquals(restoredWithWrongIndex.map { it.id }, restoredWithCorrectIndex.map { it.id })
+    }
+
 }

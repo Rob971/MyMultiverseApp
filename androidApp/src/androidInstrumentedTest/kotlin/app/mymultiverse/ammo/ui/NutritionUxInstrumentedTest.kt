@@ -8,12 +8,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -35,6 +37,7 @@ import app.mymultiverse.ammo.data.nutrition.GroceryGhostPairingDismissStore
 import app.mymultiverse.ammo.data.observability.AppLogger
 import app.mymultiverse.ammo.data.observability.NoOpCrashReporter
 import app.mymultiverse.ammo.domain.model.nutrition.DayMeals
+import app.mymultiverse.ammo.domain.model.nutrition.GroceryCategory
 import app.mymultiverse.ammo.domain.model.nutrition.WeeklyMealPlan
 import app.mymultiverse.ammo.domain.nutrition.NutritionAiPlanner
 import app.mymultiverse.ammo.domain.nutrition.SeasonalWeekSuggester
@@ -42,6 +45,7 @@ import app.mymultiverse.ammo.domain.observability.DiagnosticsContext
 import app.mymultiverse.ammo.domain.model.Greeting
 import app.mymultiverse.ammo.domain.model.nutrition.FavoriteDish
 import app.mymultiverse.ammo.domain.model.nutrition.GroceryItem
+import app.mymultiverse.ammo.domain.model.sharing.HouseholdMemberRole
 import app.mymultiverse.ammo.domain.model.sharing.NutritionSharingFeature
 import app.mymultiverse.ammo.domain.nutrition.MealPlanGenerationScope
 import app.mymultiverse.ammo.domain.nutrition.MealSlot
@@ -81,6 +85,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -108,6 +113,7 @@ class NutritionUxInstrumentedTest {
         householdId: String? = null,
         favorites: InstrumentedFavoriteDishesRepository = InstrumentedFavoriteDishesRepository(),
         repository: InstrumentedNutritionRepository = InstrumentedNutritionRepository(weekKey, householdId = householdId),
+        householdRepository: InstrumentedHouseholdRepository = InstrumentedHouseholdRepository(),
         seasonalWeekSuggester: SeasonalWeekSuggester? = null,
         aiFailure: Throwable? = null,
     ): NutritionScreenModel {
@@ -123,7 +129,7 @@ class NutritionUxInstrumentedTest {
         var nextItemId = 0
         return NutritionScreenModel(
             session = InstrumentedNutritionSessionCoordinator(repository),
-            householdRepository = InstrumentedHouseholdRepository(),
+            householdRepository = householdRepository,
             collaborationRepository = InstrumentedHouseholdCollaborationRepository(),
             aiAssistant = InstrumentedNutritionAdviceService(adviceAnswer, failure = aiFailure),
             favoriteDishesRepository = favorites,
@@ -1331,4 +1337,172 @@ class NutritionUxInstrumentedTest {
             .performClick()
         assertTrue(openedGrocery)
     }
-}
+
+    // ── Grocery aisle headers and category chips ─────────────────────────────
+
+    @Test
+    fun grocery_allView_headersInEnumOrder() {
+        val repo = InstrumentedNutritionRepository(WeekCalendar.currentWeekKey())
+        repo.grocery.value = listOf(
+            GroceryItem("1", "latte"),  // DAIRY_EGGS
+            GroceryItem("2", "mele"),   // PRODUCE
+            GroceryItem("3", "pollo"),  // MEAT_FISH
+        )
+        val screenModel = nutritionScreenModel(repository = repo)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    GroceryShoppingScreen(onBack = {}, screenModel = screenModel)
+                }
+            }
+        }
+
+        composeRule.waitForState(screenModel.groceryItems) { it.size == 3 }
+
+        val produceHeader = composeRule.onNodeWithTag(
+            GroceryListTestTags.CATEGORY_HEADER_PREFIX + GroceryCategory.PRODUCE.name,
+        )
+        val meatFishHeader = composeRule.onNodeWithTag(
+            GroceryListTestTags.CATEGORY_HEADER_PREFIX + GroceryCategory.MEAT_FISH.name,
+        )
+        val dairyEggsHeader = composeRule.onNodeWithTag(
+            GroceryListTestTags.CATEGORY_HEADER_PREFIX + GroceryCategory.DAIRY_EGGS.name,
+        )
+
+        produceHeader.performScrollTo().assertIsDisplayed()
+        meatFishHeader.performScrollTo().assertIsDisplayed()
+        dairyEggsHeader.performScrollTo().assertIsDisplayed()
+
+        // Enum order: PRODUCE before MEAT_FISH before DAIRY_EGGS
+        val produceY = produceHeader.getBoundsInRoot().top
+        val meatFishY = meatFishHeader.getBoundsInRoot().top
+        val dairyEggsY = dairyEggsHeader.getBoundsInRoot().top
+        assertTrue(produceY < meatFishY, "PRODUCE should appear before MEAT_FISH")
+        assertTrue(meatFishY < dairyEggsY, "MEAT_FISH should appear before DAIRY_EGGS")
+    }
+
+    @Test
+    fun grocery_chipFilter_showsOnlySelectedCategory() {
+        val repo = InstrumentedNutritionRepository(WeekCalendar.currentWeekKey())
+        repo.grocery.value = listOf(
+            GroceryItem("1", "latte"),  // DAIRY_EGGS
+            GroceryItem("2", "mele"),   // PRODUCE
+        )
+        val screenModel = nutritionScreenModel(repository = repo)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    GroceryShoppingScreen(onBack = {}, screenModel = screenModel)
+                }
+            }
+        }
+
+        composeRule.waitForState(screenModel.groceryItems) { it.size == 2 }
+
+        // Click the PRODUCE chip — text is localized, match on the category label
+        composeRule.onNodeWithText("Produce").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // Only PRODUCE items shown
+        composeRule.onNodeWithText("mele").assertIsDisplayed()
+        // DAIRY_EGGS item "latte" is not visible in the list
+        composeRule.onNodeWithText("latte").assertDoesNotExist()
+    }
+
+
+    @Test
+    fun grocery_moveToCategory_movesItemUnderNewHeader() {
+        val repo = InstrumentedNutritionRepository(WeekCalendar.currentWeekKey())
+        repo.grocery.value = listOf(
+            GroceryItem("1", "latte"),  // DAIRY_EGGS
+            GroceryItem("2", "mele"),   // PRODUCE
+        )
+        val screenModel = nutritionScreenModel(repository = repo)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    GroceryShoppingScreen(onBack = {}, screenModel = screenModel)
+                }
+            }
+        }
+
+        composeRule.waitForState(screenModel.groceryItems) { it.size == 2 }
+
+        // Open the Move menu on "latte" (the DAIRY_EGGS item)
+        composeRule.onNodeWithTag("grocery_move_1")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        // Click "Produce" in the dropdown to move latte to PRODUCE
+        composeRule.onNodeWithText("Produce").performClick()
+        composeRule.waitForIdle()
+
+        // After moving, "latte" should have categoryOverride = PRODUCE
+        val items = screenModel.groceryItems.value
+        val latte = items.find { it.label == "latte" }
+        assertNotNull(latte)
+        assertEquals(GroceryCategory.PRODUCE, latte!!.categoryOverride)
+    }
+
+
+    @Test
+    fun grocery_moveMenu_showsLocalizedLabelsNotEnumNames() {
+        val repo = InstrumentedNutritionRepository(WeekCalendar.currentWeekKey())
+        repo.grocery.value = listOf(
+            GroceryItem("1", "latte"),  // DAIRY_EGGS
+        )
+        val screenModel = nutritionScreenModel(repository = repo)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    GroceryShoppingScreen(onBack = {}, screenModel = screenModel)
+                }
+            }
+        }
+
+        composeRule.waitForState(screenModel.groceryItems) { it.size == 1 }
+
+        // Open the Move menu
+        composeRule.onNodeWithTag("grocery_move_1")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        // Assert that no raw enum name appears
+        for (cat in GroceryCategory.entries) {
+            composeRule.onNodeWithText(cat.name).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun grocery_readOnlyViewer_hidesMoveControl() {
+        val repo = InstrumentedNutritionRepository(WeekCalendar.currentWeekKey())
+        repo.grocery.value = listOf(
+            GroceryItem("1", "latte"),
+        )
+        val screenModel = nutritionScreenModel(
+            repository = repo,
+            householdRepository = InstrumentedHouseholdRepository(
+                role = HouseholdMemberRole.Viewer,
+            ),
+        )
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    GroceryShoppingScreen(onBack = {}, screenModel = screenModel)
+                }
+            }
+        }
+
+        composeRule.waitForState(screenModel.groceryItems) { it.size == 1 }
+
+        // The move button should not exist in read-only mode
+        composeRule.onNodeWithTag("grocery_move_1").assertDoesNotExist()
+    }
+

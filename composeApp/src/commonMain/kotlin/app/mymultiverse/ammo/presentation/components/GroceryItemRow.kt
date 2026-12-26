@@ -240,6 +240,7 @@ fun GroceryItemRow(
     currentCategory: GroceryCategory? = null,
     moveToCategoryLabel: String = "",
     onMoveToCategory: (GroceryCategory) -> Unit = {},
+    contentDescription: String? = null,
 ) {
     GroceryFlatRowContent(
         item = item,
@@ -267,6 +268,7 @@ fun GroceryItemRow(
         currentCategory = currentCategory,
         moveToCategoryLabel = moveToCategoryLabel,
         onMoveToCategory = onMoveToCategory,
+        contentDescription = contentDescription,
         modifier = modifier
             .fillMaxWidth()
             .testTag("${GroceryItemRowTestTags.ROW_PREFIX}${item.id}"),
@@ -301,6 +303,7 @@ private fun GroceryFlatRowContent(
     currentCategory: GroceryCategory? = null,
     moveToCategoryLabel: String = "",
     onMoveToCategory: (GroceryCategory) -> Unit = {},
+    contentDescription: String? = null,
 ) {
     var editText by remember(item.id, isEditing) { mutableStateOf(item.label) }
     var showDeleteConfirm by remember(item.id) { mutableStateOf(false) }
@@ -356,7 +359,13 @@ private fun GroceryFlatRowContent(
         )
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription?.let { this.contentDescription = it }
+            },
+    ) {
 
         if (isEditing) {
             // ── Edit mode ────────────────────────────────────────────────────

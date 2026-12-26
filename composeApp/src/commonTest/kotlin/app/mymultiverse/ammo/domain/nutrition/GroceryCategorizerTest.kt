@@ -194,7 +194,11 @@ class GroceryCategorizerTest {
     }
 
     @Test
-    fun `3 uova is DAIRY_EGGS`() {
-        assertEquals(GroceryCategory.DAIRY_EGGS, GroceryCategorizer.categorize("3 uova"))
+    fun `500 gtonno is OTHER (negative control for unit-letter boundary)`() {
+        // Without the (?![a-z]) lookahead in LEADING_QUANTITY_REGEX, "500 g" would
+        // be stripped, leaving "tonno" → MEAT_FISH (tuna). The lookahead prevents
+        // matching "g" as a unit when followed by a letter, so "500 gtonno" stays
+        // intact and is not a known item → OTHER.
+        assertEquals(GroceryCategory.OTHER, GroceryCategorizer.categorize("500 gtonno"))
     }
 }

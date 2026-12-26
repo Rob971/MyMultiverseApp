@@ -184,4 +184,11 @@ object GroceryListPresentation {
         }
         return ordered
     }
+    /**
+     * Returns the index of the item with the given [itemId] in [fullItems].
+     * This is the correct index to use for delete-undo insertion into the full list,
+     * as opposed to the index within a filtered sub-list.
+     */
+    fun fullListIndex(fullItems: List<GroceryItem>, itemId: String): Int =
+        fullItems.indexOfFirst { it.id == itemId }
 }
