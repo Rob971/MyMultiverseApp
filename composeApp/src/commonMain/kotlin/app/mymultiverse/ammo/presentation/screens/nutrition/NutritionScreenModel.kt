@@ -1014,9 +1014,12 @@ class NutritionScreenModel(
             MealSlot.Dinner -> day.dinner
         }
         if (mealText.isBlank()) return
+        // One request or review at a time: a second response must not replace a review the
+        // user is reading. Set synchronously so two quick taps cannot both pass this guard.
+        if (_mealGroceryLoading.value != null || _mealGroceryReview.value != null) return
+        _mealGroceryLoading.value = MealGroceryRequest(dayIndex, slot)
 
         scope.launch {
-            _mealGroceryLoading.value = MealGroceryRequest(dayIndex, slot)
             try {
                 aiAssistant.generateGroceryForMeal(mealText)
                     .onSuccess { labels ->

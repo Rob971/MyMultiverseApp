@@ -770,6 +770,28 @@ class NutritionScreenModelTest {
     }
 
     @Test
+    fun generateGroceryForMeal_secondRequestWhileReviewPendingDoesNotReplaceReview() = runTest(testDispatcher) {
+        val repository = FakeNutritionRepository(weekKey)
+        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Chicken", "Pasta"))
+        val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-g-guard" }
+
+        model.updateMeal(0, lunch = "Pasta carbonara", dinner = "Soup")
+        advanceUntilIdle()
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
+        advanceUntilIdle()
+        model.toggleMealGroceryReviewLine("Chicken")
+        val first = model.mealGroceryReview.value
+        assertNotNull(first)
+
+        // A second request while the first review is open is ignored.
+        model.generateGroceryForMeal(0, MealSlot.Dinner, "Monday")
+        advanceUntilIdle()
+
+        assertEquals(first, model.mealGroceryReview.value)
+        assertEquals(MealSlot.Lunch, model.mealGroceryReview.value?.slot)
+    }
+
+    @Test
     fun generateGroceryForMeal_duplicateGroceryLabelsMarkedAlreadyOnList() = runTest(testDispatcher) {
         val repository = FakeNutritionRepository(weekKey)
         repository.grocery.value = listOf(GroceryItem("g-1", "Pasta"))

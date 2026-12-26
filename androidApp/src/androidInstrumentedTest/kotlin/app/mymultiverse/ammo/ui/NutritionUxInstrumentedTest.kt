@@ -586,6 +586,8 @@ class NutritionUxInstrumentedTest {
             .performClick()
         // Review sheet appears — confirm the selection to append items
         composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+        // Staples (Olive oil, Basil) are unselected by default; select all to add all three.
+        composeRule.onNodeWithTag(ReviewTestTags.SELECT_ALL_BUTTON).performClick()
         composeRule.onNodeWithTag(ReviewTestTags.ADD_BUTTON).performClick()
         composeRule.waitForState(screenModel.groceryItems) { it.size == 3 }
     }
