@@ -219,6 +219,18 @@ object NutritionStringKeys {
         "nutrition_grocery_all_categories",
         "nutrition_grocery_move_to_category",
         "nutrition_grocery_item_category_description",
+        "nutrition_meal_grocery_review_title",
+        "nutrition_meal_grocery_review_section_to_buy",
+        "nutrition_meal_grocery_review_section_staples",
+        "nutrition_meal_grocery_review_section_already",
+        "nutrition_meal_grocery_review_select_all",
+        "nutrition_meal_grocery_review_clear_all",
+        "nutrition_meal_grocery_review_selected_count",
+        "nutrition_meal_grocery_review_add_selected",
+        "nutrition_meal_grocery_review_not_now",
+        "nutrition_meal_grocery_review_checked",
+        "nutrition_meal_grocery_review_unchecked",
+        "nutrition_meal_grocery_review_disabled",
     )
 
     val localeDirectories: List<String> = listOf(

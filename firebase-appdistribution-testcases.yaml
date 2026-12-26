@@ -1,7 +1,7 @@
 # Manual QA checklist for Firebase App Distribution testers.
 # Single-household model: shared nutrition (grocery + meal plan) for 2+ members.
 
-version: 110
+version: 111
 updated: 2026-12-26
 
 summary: |
@@ -543,6 +543,19 @@ testcases:
     expected:
       - Each planned meal shows a primary Add to grocery list button (not a small text link).
       - Tapping it adds generated ingredients directly to the Groceries tab list (snackbar confirms count).
+
+  - id: meal-plan-ingredient-review-sheet
+    title: Ingredient review sheet before adding to grocery list
+    steps:
+      - Open Plan tab and expand a day with a planned lunch or dinner that includes pantry staples (e.g. salt, oil) and items already on the grocery list.
+      - Tap the Add to grocery list button.
+    expected:
+      - A bottom sheet opens with three sections: "To buy" (preselected), "You may already have these" (staples, unselected), and "Already on your list" (disabled, shown as checked).
+      - The title reads "Ingredients for {dish name}".
+      - Tapping a row toggles the checkbox; "Select all" / "Clear all" text buttons work.
+      - The "Add selected (N)" button shows the count and is disabled when 0; tapping it adds only selected items.
+      - Tapping "Not now" dismisses the sheet without adding anything.
+      - Viewers do not see the sheet.
 
   - id: grocery-check-delete-buttons
     title: Checkbox, edit, and delete controls on grocery rows

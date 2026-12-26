@@ -20,6 +20,7 @@ import app.mymultiverse.ammo.presentation.navigation.HouseholdContext
 import app.mymultiverse.ammo.presentation.di.FakeHouseholdCollaborationRepository
 import app.mymultiverse.ammo.presentation.di.FakeHouseholdRepository
 import app.mymultiverse.ammo.presentation.di.FakeNutritionSessionCoordinator
+import app.mymultiverse.ammo.domain.nutrition.MealGroceryReview
 import app.mymultiverse.ammo.domain.nutrition.MealPlanGenerationScope
 import app.mymultiverse.ammo.domain.nutrition.MealSlot
 import app.mymultiverse.ammo.domain.nutrition.NutritionAiMode
@@ -654,6 +655,36 @@ class NutritionScreenModelTest {
         advanceUntilIdle()
         assertTrue(repository.grocery.value.isEmpty())
     }
+    @Test
+    fun viewerRole_blocksGenerateGroceryForMeal() = runTest(testDispatcher) {
+        val repository = FakeNutritionRepository(weekKey)
+        repository.mealPlan.value = repository.mealPlan.value.copy(
+            days = repository.mealPlan.value.days.toMutableList().also {
+                it[0] = it[0].copy(lunch = "Pasta carbonara")
+            },
+        )
+        val householdRepository = FakeHouseholdRepository(role = HouseholdMemberRole.Viewer)
+        val model = nutritionScreenModel(
+            repository = repository,
+            householdRepository = householdRepository,
+            scope = modelScope,
+        )
+        advanceUntilIdle()
+
+        assertFalse(model.canWriteHouseholdData.value)
+        assertNull(model.mealGroceryLoading.value)
+
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
+        advanceUntilIdle()
+
+        // Viewer guard prevents any publication: no loading, no review, no result, no network call
+        assertNull(model.mealGroceryLoading.value)
+        assertNull(model.mealGroceryReview.value)
+        assertNull(model.mealGroceryResult.value)
+        assertTrue(repository.grocery.value.isEmpty())
+    }
+
+
 
     @Test
     fun activateHousehold_delegatesToSessionCoordinatorAndRefreshesMembers() = runTest(testDispatcher) {
@@ -715,9 +746,9 @@ class NutritionScreenModelTest {
     }
 
     @Test
-    fun generateGroceryForMeal_appendsDistinctGroceryItems() = runTest(testDispatcher) {
+    fun generateGroceryForMeal_showsReviewInsteadOfAppending() = runTest(testDispatcher) {
         val repository = FakeNutritionRepository(weekKey)
-        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Garlic", "Pasta"))
+        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Chicken", "Pasta"))
         val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-g1" }
 
         model.updateMeal(0, lunch = "Pasta carbonara")
@@ -725,15 +756,46 @@ class NutritionScreenModelTest {
         model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
         advanceUntilIdle()
 
-        assertTrue(repository.aiGrocery.value.isEmpty())
-        assertEquals(setOf("Garlic", "Pasta"), repository.grocery.value.map { it.label }.toSet())
+        // Grocery list is UNCHANGED after generateGroceryForMeal
+        assertTrue(repository.grocery.value.isEmpty())
+        // Review is published instead
+        val review = model.mealGroceryReview.value
+        assertNotNull(review)
+        assertEquals("Monday", review.dayLabel)
+        assertEquals(MealSlot.Lunch, review.slot)
+        assertEquals("Pasta carbonara", review.dishText)
+        // Both are non-staples → TO_BUY, selected by default
+        assertEquals(setOf("Chicken", "Pasta"), review.selected)
+        assertNull(model.mealGroceryResult.value)
     }
 
     @Test
-    fun generateGroceryForMeal_skipsDuplicateGroceryLabels() = runTest(testDispatcher) {
+    fun generateGroceryForMeal_secondRequestWhileReviewPendingDoesNotReplaceReview() = runTest(testDispatcher) {
+        val repository = FakeNutritionRepository(weekKey)
+        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Chicken", "Pasta"))
+        val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-g-guard" }
+
+        model.updateMeal(0, lunch = "Pasta carbonara", dinner = "Soup")
+        advanceUntilIdle()
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
+        advanceUntilIdle()
+        model.toggleMealGroceryReviewLine("Chicken")
+        val first = model.mealGroceryReview.value
+        assertNotNull(first)
+
+        // A second request while the first review is open is ignored.
+        model.generateGroceryForMeal(0, MealSlot.Dinner, "Monday")
+        advanceUntilIdle()
+
+        assertEquals(first, model.mealGroceryReview.value)
+        assertEquals(MealSlot.Lunch, model.mealGroceryReview.value?.slot)
+    }
+
+    @Test
+    fun generateGroceryForMeal_duplicateGroceryLabelsMarkedAlreadyOnList() = runTest(testDispatcher) {
         val repository = FakeNutritionRepository(weekKey)
         repository.grocery.value = listOf(GroceryItem("g-1", "Pasta"))
-        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Garlic", "Pasta"))
+        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Chicken", "Pasta"))
         val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-g2" }
 
         model.updateMeal(0, lunch = "Pasta carbonara")
@@ -741,14 +803,93 @@ class NutritionScreenModelTest {
         model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
         advanceUntilIdle()
 
-        assertEquals(2, repository.grocery.value.size)
+        val review = model.mealGroceryReview.value
+        assertNotNull(review)
+        // "Pasta" is already on the list → ALREADY_ON_LIST
+        val pastaLine = review.lines.first { it.label == "Pasta" }
+        assertEquals(MealGroceryReview.Kind.ALREADY_ON_LIST, pastaLine.kind)
+        assertTrue("Pasta" !in review.selected)
+        // "Chicken" is new → TO_BUY
+        val chickenLine = review.lines.first { it.label == "Chicken" }
+        assertEquals(MealGroceryReview.Kind.TO_BUY, chickenLine.kind)
+        assertTrue("Chicken" in review.selected)
+        // Grocery list is unchanged
+        assertEquals(1, repository.grocery.value.size)
+        assertNull(model.mealGroceryResult.value)
+    }
+
+    @Test
+    fun confirmMealGroceryReview_appendsSelectedItems() = runTest(testDispatcher) {
+        val repository = FakeNutritionRepository(weekKey)
+        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Chicken", "Pasta"))
+        val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-g3" }
+
+        model.updateMeal(0, lunch = "Pasta carbonara")
+        advanceUntilIdle()
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
+        advanceUntilIdle()
+
+        // Deselect "Pasta", confirm only "Chicken"
+        model.toggleMealGroceryReviewLine("Pasta")
+        model.confirmMealGroceryReview()
+        advanceUntilIdle()
+
+        assertEquals(setOf("Chicken"), repository.grocery.value.map { it.label }.toSet())
         assertEquals(1, model.mealGroceryResult.value?.itemCount)
-        assertEquals("Garlic", repository.grocery.value.first { it.label == "Garlic" }.label)
+        assertNull(model.mealGroceryReview.value)
+    }
+
+    @Test
+    fun dismissMealGroceryReview_addsNothing() = runTest(testDispatcher) {
+        val repository = FakeNutritionRepository(weekKey)
+        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Chicken", "Pasta"))
+        val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-g4" }
+
+        model.updateMeal(0, lunch = "Pasta carbonara")
+        advanceUntilIdle()
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
+        advanceUntilIdle()
+
+        assertNotNull(model.mealGroceryReview.value)
+
+        model.dismissMealGroceryReview()
+        advanceUntilIdle()
+
+        assertTrue(repository.grocery.value.isEmpty())
+        assertNull(model.mealGroceryReview.value)
+        assertNull(model.mealGroceryResult.value)
+    }
+
+    @Test
+    fun confirmMealGroceryReview_addsAllSelected() = runTest(testDispatcher) {
+        val repository = FakeNutritionRepository(weekKey)
+        val ai = FakeNutritionAdviceService(mealGroceryLabels = listOf("Chicken", "Pasta", "Salt"))
+        val model = nutritionScreenModel(repository, ai, scope = modelScope) { "meal-g5" }
+
+        model.updateMeal(0, lunch = "Pasta carbonara")
+        advanceUntilIdle()
+        model.generateGroceryForMeal(0, MealSlot.Lunch, "Monday")
+        advanceUntilIdle()
+
+        val review = model.mealGroceryReview.value
+        assertNotNull(review)
+        // Salt is a pantry staple → unselected by default
+        val saltLine = review.lines.first { it.label == "Salt" }
+        assertEquals(MealGroceryReview.Kind.PANTRY_STAPLE, saltLine.kind)
+        assertTrue("Salt" !in review.selected)
+
+        // Confirm without selecting salt
+        model.confirmMealGroceryReview()
+        advanceUntilIdle()
+
+        assertEquals(setOf("Chicken", "Pasta"), repository.grocery.value.map { it.label }.toSet())
+        assertEquals(2, model.mealGroceryResult.value?.itemCount)
     }
 
     @Test
     fun generateGroceryForMeal_localizedDishName_producesLocalizedIngredients() = runTest(testDispatcher) {
-        // End-to-end: Italian dish stored in plan → generateGroceryForMeal → Italian ingredient labels.
+        // End-to-end: Italian dish stored in plan → generateGroceryForMeal → review shows
+        // localized labels → confirm adds them.
         // "Pollo alla cacciatora con olive e capperi" is an Italian regional protein lunch.
         val repository = FakeNutritionRepository(weekKey)
         repository.mealPlan.value = repository.mealPlan.value.copy(
@@ -766,12 +907,26 @@ class NutritionScreenModelTest {
         model.generateGroceryForMeal(0, MealSlot.Lunch, "Lunedì")
         advanceUntilIdle()
 
-        val addedLabels = repository.grocery.value.map { it.label }
-        assertTrue(addedLabels.isNotEmpty())
-        // "pollo" in the dish name is recognized as chicken → Italian ingredient label
-        assertTrue(addedLabels.any { it.contains("pollo", ignoreCase = true) || it.contains("Petto", ignoreCase = true) })
-        assertTrue("Chicken breast" !in addedLabels)
+        // Review is published with the Italian dish name
+        val review = model.mealGroceryReview.value
+        assertNotNull(review)
+        assertEquals("Pollo alla cacciatora con olive e capperi", review.dishText)
+        assertEquals("Lunedì", review.dayLabel)
+        assertEquals(MealSlot.Lunch, review.slot)
+        // Labels are localized (Italian, not English)
+        assertTrue(review.lines.isNotEmpty())
+        assertTrue(review.lines.any { it.label.contains("pollo", ignoreCase = true) || it.label.contains("Petto", ignoreCase = true) })
+        assertTrue(review.lines.none { it.label == "Chicken breast" })
+
+        // Confirm adds the selected labels
+        model.confirmMealGroceryReview()
+        advanceUntilIdle()
+
+        assertTrue(repository.grocery.value.isNotEmpty())
+        assertNull(model.mealGroceryReview.value)
     }
+
+
 
     @Test
     fun adoptAllAiGrocerySuggestions_leavesPantryStaplesSeparate() = runTest(testDispatcher) {
@@ -1191,6 +1346,8 @@ class NutritionScreenModelTest {
             assertTrue(result.isError)
             assertEquals(AiErrorKind.ServiceUnavailable, result.errorKind)
             assertNull(model.mealGroceryLoading.value)
+            // Failure must not publish a review
+            assertNull(model.mealGroceryReview.value)
         }
 
     // ── applying a generated plan ─────────────────────────────────────────────

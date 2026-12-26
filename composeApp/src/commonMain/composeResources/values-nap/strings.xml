@@ -1041,4 +1041,16 @@
     <string name="nutrition_grocery_all_categories">Tutte</string>
     <string name="nutrition_grocery_move_to_category">Sposta dint'â categoria</string>
     <string name="nutrition_grocery_item_category_description">%1$s, %2$s</string>
+    <string name="nutrition_meal_grocery_review_title">Ingredienti ppe %1$s</string>
+    <string name="nutrition_meal_grocery_review_section_to_buy">Da accattà</string>
+    <string name="nutrition_meal_grocery_review_section_staples">Putiss' avè già sti ccose</string>
+    <string name="nutrition_meal_grocery_review_section_already">Già dint'â lista toja</string>
+    <string name="nutrition_meal_grocery_review_select_all">Seleziona tutto</string>
+    <string name="nutrition_meal_grocery_review_clear_all">Lèva tutto</string>
+    <string name="nutrition_meal_grocery_review_selected_count">%1$d seleziunato/i</string>
+    <string name="nutrition_meal_grocery_review_add_selected">Aggiunge seleziunate (%1$d)</string>
+    <string name="nutrition_meal_grocery_review_not_now">Mo no</string>
+    <string name="nutrition_meal_grocery_review_checked">Seleziunato</string>
+    <string name="nutrition_meal_grocery_review_unchecked">Nun seleziunato</string>
+    <string name="nutrition_meal_grocery_review_disabled">Già dint'â lista toja, nun se po cagnà</string>
 </resources>

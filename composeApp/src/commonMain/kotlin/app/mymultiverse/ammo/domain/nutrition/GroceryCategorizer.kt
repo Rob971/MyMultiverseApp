@@ -34,7 +34,7 @@ object GroceryCategorizer {
     // ── Internal data ──────────────────────────────────────────────────────────
 
     private data class PhraseEntry(val phrase: NormalizedPhrase, val category: GroceryCategory)
-    private data class NormalizedPhrase(
+    internal data class NormalizedPhrase(
         val text: String,
         val wordCount: Int,
         /** Pre-built word-boundary regex for single-word phrases; null for multi-word. */
@@ -322,13 +322,13 @@ object GroceryCategorizer {
     }
 
     /** Collapse runs of whitespace into a single space. */
-    private val WHITESPACE_COLLAPSE = Regex("\\s+")
+    internal val WHITESPACE_COLLAPSE = Regex("\\s+")
 
     /**
      * Normalize a label for matching: lowercase, strip diacritics, drop leading
      * quantity/unit tokens, collapse whitespace. Returns null for blank input.
      */
-    private fun normalize(label: String): String? {
+    internal fun normalize(label: String): String? {
         val s = label.trim().lowercase()
         if (s.isEmpty()) return null
         val deaccented = s.map { c -> DIACRITICS_MAP[c] ?: c }.joinToString("")
@@ -341,7 +341,7 @@ object GroceryCategorizer {
      * Check if the normalized label contains the normalized phrase as a whole-token
      * match (or exact match for multi-word phrases).
      */
-    private fun matches(normalized: String, phrase: NormalizedPhrase): Boolean {
+    internal fun matches(normalized: String, phrase: NormalizedPhrase): Boolean {
         if (normalized == phrase.text) return true
         if (phrase.wordCount > 1) {
             return normalized.contains(phrase.text)
@@ -349,11 +349,11 @@ object GroceryCategorizer {
         return phrase.boundaryPattern?.containsMatchIn(normalized) == true
     }
 
-    private val LEADING_QUANTITY_REGEX = Regex(
+    internal val LEADING_QUANTITY_REGEX = Regex(
         """^\d+(?:\s*[.,]\s*\d+)?\s*(?:g|kg|ml|l|cl|dl|oz|lb|pz|pcs|pieces|bottles|cans|x)(?![a-z])\s*"""
     )
 
-    private val DIACRITICS_MAP: Map<Char, Char> = buildMap {
+    internal val DIACRITICS_MAP: Map<Char, Char> = buildMap {
         put('à', 'a'); put('á', 'a'); put('â', 'a'); put('ã', 'a'); put('ä', 'a')
         put('è', 'e'); put('é', 'e'); put('ê', 'e'); put('ë', 'e')
         put('ì', 'i'); put('í', 'i'); put('î', 'i'); put('ï', 'i')

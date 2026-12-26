@@ -75,6 +75,7 @@ import app.mymultiverse.ammo.presentation.screens.nutrition.NutritionHubScreen
 import app.mymultiverse.ammo.presentation.screens.nutrition.NutritionHubTestTags
 import app.mymultiverse.ammo.presentation.screens.nutrition.NutritionScreenModel
 import app.mymultiverse.ammo.presentation.screens.nutrition.WeeklyMealPlanScreen
+import app.mymultiverse.ammo.presentation.screens.nutrition.ReviewTestTags
 import app.mymultiverse.ammo.presentation.theme.AppTheme
 import app.mymultiverse.ammo.ui.InstrumentedComposeTest.waitFor
 import app.mymultiverse.ammo.ui.InstrumentedComposeTest.waitForState
@@ -288,10 +289,222 @@ class NutritionUxInstrumentedTest {
         composeRule.onNodeWithTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch))
             .performScrollTo()
             .performClick()
+        // Review sheet appears — confirm the selection to append items
+        composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+        composeRule.onNodeWithTag(ReviewTestTags.ADD_BUTTON).performClick()
         composeRule.waitForState(screenModel.groceryItems) { it.isNotEmpty() }
     }
 
     @Test
+    fun mealGroceryReview_tappingGenerate_showsSheetWithSections() {
+        val weekKey = WeekCalendar.currentWeekKey()
+        val dayIndex = WeekCalendar.todayIndexInWeek(weekKey) ?: 0
+        // Pre-populate with "Basil" so AI returns it as duplicate → ALREADY_ON_LIST section
+        val repository = InstrumentedNutritionRepository(weekKey)
+        repository.grocery.value = listOf(GroceryItem("existing-1", "Basil"))
+        val screenModel = nutritionScreenModel(weekKey = weekKey, repository = repository)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    WeeklyMealPlanScreen(
+                        onBack = {},
+                        onOpenSection = { _, _ -> },
+                        screenModel = screenModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.SCROLL_LIST)
+            .performScrollToNode(hasTestTag(MealPlanTestTags.lunchField(dayIndex)))
+        val lunchField = composeRule.onNodeWithTag(MealPlanTestTags.lunchField(dayIndex))
+        lunchField.performClick()
+        lunchField.performTextInput("Pasta primavera")
+        composeRule.waitForState(screenModel.mealPlan) { it.days[dayIndex].lunch == "Pasta primavera" }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+
+        // All three sections are displayed by testTag
+        composeRule.onNodeWithTag(ReviewTestTags.SHEET).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTestTags.SECTION_TO_BUY).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTestTags.SECTION_STAPLES).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReviewTestTags.SECTION_ALREADY).assertIsDisplayed()
+    }
+
+
+
+    @Test
+    fun mealGroceryReview_togglingRow_changesAddCount() {
+        val weekKey = WeekCalendar.currentWeekKey()
+        val dayIndex = WeekCalendar.todayIndexInWeek(weekKey) ?: 0
+        val screenModel = nutritionScreenModel(weekKey = weekKey)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    WeeklyMealPlanScreen(
+                        onBack = {},
+                        onOpenSection = { _, _ -> },
+                        screenModel = screenModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.SCROLL_LIST)
+            .performScrollToNode(hasTestTag(MealPlanTestTags.lunchField(dayIndex)))
+        val lunchField = composeRule.onNodeWithTag(MealPlanTestTags.lunchField(dayIndex))
+        lunchField.performClick()
+        lunchField.performTextInput("Pasta primavera")
+        composeRule.waitForState(screenModel.mealPlan) { it.days[dayIndex].lunch == "Pasta primavera" }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+
+        // "Tomatoes" is TO_BUY (selected by default). "Olive oil" and "Basil" are PANTRY_STAPLE (unselected).
+        // Default selected count is 1. Toggle "Basil" to select it → count becomes 2.
+        composeRule.onNodeWithTag(ReviewTestTags.SELECTED_COUNT_LIVE_REGION).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("${ReviewTestTags.ROW_PREFIX}Basil")
+            .performScrollTo()
+            .performClick()
+
+        composeRule.waitForState(screenModel.mealGroceryReview) { review ->
+            review!!.selected.size == 2
+        }
+    }
+
+
+
+    @Test
+    fun mealGroceryReview_add_addsOnlySelectedItems() {
+        val weekKey = WeekCalendar.currentWeekKey()
+        val dayIndex = WeekCalendar.todayIndexInWeek(weekKey) ?: 0
+        val screenModel = nutritionScreenModel(weekKey = weekKey)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    WeeklyMealPlanScreen(
+                        onBack = {},
+                        onOpenSection = { _, _ -> },
+                        screenModel = screenModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.SCROLL_LIST)
+            .performScrollToNode(hasTestTag(MealPlanTestTags.lunchField(dayIndex)))
+        val lunchField = composeRule.onNodeWithTag(MealPlanTestTags.lunchField(dayIndex))
+        lunchField.performClick()
+        lunchField.performTextInput("Pasta primavera")
+        composeRule.waitForState(screenModel.mealPlan) { it.days[dayIndex].lunch == "Pasta primavera" }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+
+        // Default selected: only "Tomatoes" (TO_BUY). "Olive oil" and "Basil" are unselected staples.
+        composeRule.onNodeWithTag(ReviewTestTags.ADD_BUTTON).performClick()
+        composeRule.waitForState(screenModel.groceryItems) { items ->
+            items.size == 1 && items.single().label == "Tomatoes"
+        }
+    }
+
+
+
+    @Test
+    fun mealGroceryReview_notNow_addsNothing() {
+        val weekKey = WeekCalendar.currentWeekKey()
+        val dayIndex = WeekCalendar.todayIndexInWeek(weekKey) ?: 0
+        val screenModel = nutritionScreenModel(weekKey = weekKey)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    WeeklyMealPlanScreen(
+                        onBack = {},
+                        onOpenSection = { _, _ -> },
+                        screenModel = screenModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.SCROLL_LIST)
+            .performScrollToNode(hasTestTag(MealPlanTestTags.lunchField(dayIndex)))
+        val lunchField = composeRule.onNodeWithTag(MealPlanTestTags.lunchField(dayIndex))
+        lunchField.performClick()
+        lunchField.performTextInput("Pasta primavera")
+        composeRule.waitForState(screenModel.mealPlan) { it.days[dayIndex].lunch == "Pasta primavera" }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+
+        composeRule.onNodeWithTag(ReviewTestTags.NOT_NOW_BUTTON).performClick()
+        composeRule.waitForState(screenModel.mealGroceryReview) { it == null }
+        assertTrue(screenModel.groceryItems.value.isEmpty())
+    }
+
+
+
+    @Test
+    fun mealGroceryReview_alreadyOnListRow_hasNoToggle() {
+        val weekKey = WeekCalendar.currentWeekKey()
+        val dayIndex = WeekCalendar.todayIndexInWeek(weekKey) ?: 0
+        // Pre-populate with "Tomatoes" so AI returns it as duplicate → ALREADY_ON_LIST
+        val repository = InstrumentedNutritionRepository(weekKey)
+        repository.grocery.value = listOf(GroceryItem("existing-1", "Tomatoes"))
+        val screenModel = nutritionScreenModel(weekKey = weekKey, repository = repository)
+
+        composeRule.setContent {
+            AppTheme {
+                InstrumentedKoinHost {
+                    WeeklyMealPlanScreen(
+                        onBack = {},
+                        onOpenSection = { _, _ -> },
+                        screenModel = screenModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.SCROLL_LIST)
+            .performScrollToNode(hasTestTag(MealPlanTestTags.lunchField(dayIndex)))
+        val lunchField = composeRule.onNodeWithTag(MealPlanTestTags.lunchField(dayIndex))
+        lunchField.performClick()
+        lunchField.performTextInput("Pasta primavera")
+        composeRule.waitForState(screenModel.mealPlan) { it.days[dayIndex].lunch == "Pasta primavera" }
+
+        composeRule.onNodeWithTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+
+        // "Tomatoes" is ALREADY_ON_LIST (in grocery list), so the row exists but clicking it
+        // should NOT change the selected count
+        val tomatoesRow = composeRule.onNodeWithTag("${ReviewTestTags.ROW_PREFIX}Tomatoes")
+        tomatoesRow.performScrollTo()
+        tomatoesRow.assertIsDisplayed()
+
+        // Click the row — selected count should not change (stays at 0 since no TO_BUY items remain)
+        tomatoesRow.performClick()
+        composeRule.waitForState(screenModel.mealGroceryReview) { review ->
+            review!!.selected.size == 0 && "Tomatoes" !in review.selected
+        }
+    }
+
+
     fun grocery_row_meetsMinimumTouchTarget() {
         val itemId = "instrumented-item-1"
         val screenModel = nutritionScreenModel(itemId = itemId)
@@ -371,6 +584,11 @@ class NutritionUxInstrumentedTest {
             .performScrollToNode(hasTestTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch)))
         composeRule.onNodeWithTag(MealPlanTestTags.groceryButton(dayIndex, MealSlot.Lunch))
             .performClick()
+        // Review sheet appears — confirm the selection to append items
+        composeRule.waitForState(screenModel.mealGroceryReview) { it != null }
+        // Staples (Olive oil, Basil) are unselected by default; select all to add all three.
+        composeRule.onNodeWithTag(ReviewTestTags.SELECT_ALL_BUTTON).performClick()
+        composeRule.onNodeWithTag(ReviewTestTags.ADD_BUTTON).performClick()
         composeRule.waitForState(screenModel.groceryItems) { it.size == 3 }
     }
 
