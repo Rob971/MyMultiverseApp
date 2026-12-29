@@ -1447,35 +1447,26 @@ testcases:
       - Retry runs the same request again.
       - For a daily-limit or sign-in error, no retry button appears and a single reset button (Try again / Ricomincia) returns the sheet to its start.
   - id: play-in-app-update
-    title: Play-installed build offers a newer version in-app (v109; Play internal/closed-testing only, not Firebase alpha)
+    title: Play-installed build is forced to update before use (v110; Play closed-testing only, not Firebase alpha)
     steps:
-      - Install an older Play build from the Play internal or closed-testing track, then publish a newer versionCode to the same track.
-      - Cold-start the older build and wait a few seconds on Today.
-      - Accept the Google Play update prompt and keep using the app while it downloads.
-      - Send the app to the background for a moment, then reopen it.
-      - Repeat from the start, but dismiss the Play prompt, then open Home settings and tap Check for updates.
+      - Install an older Play build from the closed-testing track, then publish a newer versionCode to the same track.
+      - Cold-start the older build.
+      - Try to dismiss Google's full-screen update screen with Back, then reopen the app.
+      - Let the update finish and reopen the app.
+      - Open Home settings and tap Check for updates on the up-to-date build.
     expected:
-      - Google Play shows its own update prompt on launch; nothing is shown when the build is already the latest.
-      - The download happens in the background and the app is never restarted while it is in the foreground.
-      - After backgrounding, the update installs and the reopened app reports the newer version.
-      - Dismissing the prompt does not break the app; Check for updates asks Play again.
-  - id: grocery-categories-s1
-    title: Grocery items auto-categorised into aisle groups with filter chips and Move to category (S1)
+      - Google Play's full-screen update UI appears and the app cannot be used until it finishes.
+      - Dismissing it and reopening shows the update screen again; the old version never reaches Today.
+      - After the update the app opens on the newer version and shows no update screen.
+      - On the latest build nothing is shown.
+  - id: forced-update-min-version
+    title: Build below the server minimum version is blocked until updated (v111)
     steps:
-      - Open Groceries tab with at least 4-5 items (milk, bread, chicken, apple, pasta).
-      - Observe the category chip row below the section header: "All" + one chip per category with a count.
-      - Verify chips show the correct item counts per category.
-      - Tap a category chip (e.g. Dairy & Eggs); only matching items appear.
-      - Tap "All" to return to the full grouped view.
-      - On a writable item row, tap the ⋮ button (right side) and verify the "Move to category" dropdown lists all 9 categories with the current one marked.
-      - Select a different category; verify the item moves to that category.
-      - Reopen the grocery list after closing the app; verify the moved item stays in its new category.
-      - Verify a household viewer (read-only) does NOT see the ⋮ Move to control.
+      - On a test backend, set public.app_update_policy.min_version above the installed version (for example 99.0.0).
+      - Cold-start the app, signed in and signed out.
+      - Tap the update button on the blocking screen.
+      - Set min_version back to 0.0.0 and cold-start again; also start the app in airplane mode.
     expected:
-      - Chip row shows each non-empty category with a count, horizontally scrollable.
-      - FilterChip uses teal container when selected; "All" is selected by default.
-      - Selected chip survives rotation (rememberSaveable).
-      - Category selection persists across navigation within the app.
-      - The "Move to category" dropdown shows all 9 categories in enum order with ✓ on the current one.
-      - Category override survives app restart (persisted via 5th codec field).
-      - Viewer role sees no move control.
+      - A full-screen "update required" screen replaces the whole app, before and after sign-in, with no way past it.
+      - The button opens the store page (Play opt-in/listing) or the Firebase tester page (alpha) so there is always a way to update.
+      - With min_version at or below the installed version, or with no connection, the app opens normally.

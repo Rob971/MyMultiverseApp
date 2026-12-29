@@ -37,6 +37,9 @@ import app.mymultiverse.ammo.presentation.PlatformPushSetup
 import app.mymultiverse.ammo.domain.AppBuildInfo
 import app.mymultiverse.ammo.domain.platform.AppStoreLauncher
 import app.mymultiverse.ammo.domain.platform.ReleaseChannel
+import app.mymultiverse.ammo.domain.AppVersionPolicy
+import app.mymultiverse.ammo.domain.repository.MinimumVersionSource
+import app.mymultiverse.ammo.presentation.components.UpdateRequiredScreen
 import app.mymultiverse.ammo.domain.model.sharing.HouseholdMembershipStatus
 import app.mymultiverse.ammo.domain.model.sharing.HouseholdGateError
 import app.mymultiverse.ammo.presentation.components.JourneyErrorContent
@@ -91,6 +94,16 @@ fun App() {
 
         val navigator = rememberAppNavigator(startDestination = AppRoute.Onboarding)
 
+        // Forced-update gate: below the server's minimum version the app is unusable until updated.
+        val minimumVersionSource = koinInject<MinimumVersionSource>()
+        var updateRequired by remember { mutableStateOf(false) }
+        LaunchedEffect(minimumVersionSource) {
+            updateRequired = AppVersionPolicy.isBelowMinimum(
+                current = AppBuildInfo.VERSION_NAME,
+                minimum = minimumVersionSource.fetchMinimumVersion(),
+            )
+        }
+
         LaunchedEffect(Unit) {
             logger.startSession()
             inviteFlow.start()
@@ -117,6 +130,18 @@ fun App() {
         }
 
         NapolitanBackground {
+            if (updateRequired) {
+                UpdateRequiredScreen(
+                    onUpdate = {
+                        // Always open the store page: requestUpdate() reports "started" even when Play
+                        // cannot actually offer an update (sideloaded build), which would leave a dead button.
+                        appStoreLauncher.openStoreListing(
+                            ReleaseChannel.fromVersionName(AppBuildInfo.VERSION_NAME),
+                        )
+                    },
+                )
+                return@NapolitanBackground
+            }
             when (val state = authState) {
                 AuthState.Loading -> {
                     Box(

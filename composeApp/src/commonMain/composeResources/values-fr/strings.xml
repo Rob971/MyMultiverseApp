@@ -1053,4 +1053,7 @@
     <string name="nutrition_meal_grocery_review_checked">Coché</string>
     <string name="nutrition_meal_grocery_review_unchecked">Décoché</string>
     <string name="nutrition_meal_grocery_review_disabled">Déjà sur votre liste, impossible de modifier</string>
+    <string name="update_required_title">Mise à jour requise</string>
+    <string name="update_required_body">Cette version d'Ammò n'est plus prise en charge. Mettez à jour pour continuer à utiliser l'application.</string>
+    <string name="update_required_action">Mettre à jour</string>
 </resources>

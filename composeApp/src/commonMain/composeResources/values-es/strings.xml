@@ -1053,4 +1053,7 @@
     <string name="nutrition_meal_grocery_review_checked">Seleccionado</string>
     <string name="nutrition_meal_grocery_review_unchecked">Sin seleccionar</string>
     <string name="nutrition_meal_grocery_review_disabled">Ya en tu lista, no se puede cambiar</string>
+    <string name="update_required_title">Actualización necesaria</string>
+    <string name="update_required_body">Esta versión de Ammò ya no es compatible. Actualiza para seguir usando la aplicación.</string>
+    <string name="update_required_action">Actualizar ahora</string>
 </resources>
