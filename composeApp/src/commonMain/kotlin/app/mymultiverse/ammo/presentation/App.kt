@@ -133,8 +133,11 @@ fun App() {
             if (updateRequired) {
                 UpdateRequiredScreen(
                     onUpdate = {
-                        val channel = ReleaseChannel.fromVersionName(AppBuildInfo.VERSION_NAME)
-                        if (!appStoreLauncher.requestUpdate(channel)) appStoreLauncher.openStoreListing(channel)
+                        // Always open the store page: requestUpdate() reports "started" even when Play
+                        // cannot actually offer an update (sideloaded build), which would leave a dead button.
+                        appStoreLauncher.openStoreListing(
+                            ReleaseChannel.fromVersionName(AppBuildInfo.VERSION_NAME),
+                        )
                     },
                 )
                 return@NapolitanBackground

@@ -1468,5 +1468,5 @@ testcases:
       - Set min_version back to 0.0.0 and cold-start again; also start the app in airplane mode.
     expected:
       - A full-screen "update required" screen replaces the whole app, before and after sign-in, with no way past it.
-      - The button starts the Play update (Play builds) or opens the tester page (Firebase alpha).
+      - The button opens the store page (Play opt-in/listing) or the Firebase tester page (alpha) so there is always a way to update.
       - With min_version at or below the installed version, or with no connection, the app opens normally.
