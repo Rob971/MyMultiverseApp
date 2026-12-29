@@ -1053,4 +1053,7 @@
     <string name="nutrition_meal_grocery_review_checked">محدّد</string>
     <string name="nutrition_meal_grocery_review_unchecked">غير محدّد</string>
     <string name="nutrition_meal_grocery_review_disabled">موجود بالفعل في قائمتك، لا يمكن التبديل</string>
+    <string name="update_required_title">التحديث مطلوب</string>
+    <string name="update_required_body">لم يعد هذا الإصدار من Ammò مدعوماً. يرجى التحديث لمتابعة استخدام التطبيق.</string>
+    <string name="update_required_action">حدّث الآن</string>
 </resources>

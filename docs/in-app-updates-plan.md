@@ -1,8 +1,8 @@
 # In-app updates for alpha testers — plan (handoff to DeepSeek)
 
 > **Status 2026-12-11:** S0 (stable alpha key) and S1 (Firebase check on launch, `App.kt`, `FirebaseAppStoreLauncher.kt`) are built.
-> Play flexible in-app updates are now built too (`PlayInAppUpdater.kt`, wired via `AndroidAppStoreLauncher.requestUpdate`); §6 is stale on that.
-> Still absent: a minimum-version / forced-update gate. Builds shipped before the updater existed cannot gain it retroactively.
+> Play in-app updates are now built too, as a forced IMMEDIATE flow (checked on every resume) (`PlayInAppUpdater.kt`, wired via `AndroidAppStoreLauncher.requestUpdate`); §6 is stale on that.
+> Server-controlled minimum-version gate is built too (`public.app_update_policy`, `AppVersionPolicy`, `UpdateRequiredScreen` in `App.kt`); it covers every channel from the build that contains it. Builds shipped before the updater existed cannot gain it retroactively.
 
 
 _Written 2026-09-22, trimmed 2026-09-23 to two slices. Nothing is implemented. Repo claims cite

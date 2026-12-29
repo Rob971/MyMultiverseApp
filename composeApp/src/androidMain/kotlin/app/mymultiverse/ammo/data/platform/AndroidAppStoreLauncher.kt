@@ -19,7 +19,7 @@ private const val PLAY_BETA_URL =
 class AndroidAppStoreLauncher(
     private val context: Context,
 ) : AppStoreLauncher {
-    /** Play builds ask Play for a newer version; true means a check was started. */
+    /** Play builds ask Play for a newer version (forced update); true means a check was started. */
     override fun requestUpdate(channel: ReleaseChannel): Boolean {
         val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!usesPlayInAppUpdate(channel, isDebuggable)) return false

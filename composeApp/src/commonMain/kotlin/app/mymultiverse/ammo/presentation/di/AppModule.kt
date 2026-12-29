@@ -22,6 +22,9 @@ import app.mymultiverse.ammo.data.manager.SettingsAiAssistantSettings
 import app.mymultiverse.ammo.data.manager.SyncedAiAssistantSettings
 import app.mymultiverse.ammo.data.supabase.FavoritesDeviceCache
 import app.mymultiverse.ammo.data.supabase.SupabaseAiSettingsRepository
+import app.mymultiverse.ammo.data.supabase.SupabaseMinimumVersionSource
+import app.mymultiverse.ammo.data.supabase.UnconfiguredMinimumVersionSource
+import app.mymultiverse.ammo.domain.repository.MinimumVersionSource
 import app.mymultiverse.ammo.data.supabase.UnconfiguredAiSettingsRepository
 import app.mymultiverse.ammo.data.supabase.SupabaseFavoriteDishesRepository
 import app.mymultiverse.ammo.data.supabase.UnconfiguredFavoriteDishesRepository
@@ -140,6 +143,11 @@ private val dataModule = module {
             logger = get(),
             diagnostics = get(),
         )
+    }
+    single<MinimumVersionSource> {
+        val client = get<SupabaseClientHolder>().client
+        if (client != null) SupabaseMinimumVersionSource(client)
+        else UnconfiguredMinimumVersionSource()
     }
     single<AiSettingsRemoteRepository> {
         val client = get<SupabaseClientHolder>().client

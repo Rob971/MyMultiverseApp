@@ -97,6 +97,9 @@ object HomeStringKeys {
         "home_delete_account_error_owner",
         "home_delete_account_error_generic",
         "action_back",
+        "update_required_title",
+        "update_required_body",
+        "update_required_action",
     )
 
     val localeDirectories: List<String> = NutritionStringKeys.localeDirectories
