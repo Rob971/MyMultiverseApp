@@ -1053,7 +1053,7 @@
     <string name="nutrition_meal_grocery_review_checked">Seleziunato</string>
     <string name="nutrition_meal_grocery_review_unchecked">Nun seleziunato</string>
     <string name="nutrition_meal_grocery_review_disabled">Già dint'â lista toja, nun se po cagnà</string>
-    <string name="update_required_title">Serve l\'aggiornamento</string>
-    <string name="update_required_body">Sta versione r\'Ammò nun è cchiù supportata. Aggiorna pe puté continuà a ausà l\'app.</string>
+    <string name="update_required_title">Serve l'aggiornamento</string>
+    <string name="update_required_body">Sta versione r'Ammò nun è cchiù supportata. Aggiorna pe puté continuà a ausà l'app.</string>
     <string name="update_required_action">Aggiorna mo</string>
 </resources>
